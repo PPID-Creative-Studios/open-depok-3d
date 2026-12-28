@@ -1,0 +1,50 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    { "type": "Feature", "properties": { "nama": "Simpang Pasar Pucung", "zona": "Zona 1", "color": "#38bdf8", "petugas": 12, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8465, -6.4258] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Al-Huda", "zona": "Zona 1", "color": "#38bdf8", "petugas": 16, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8358, -6.4212] } },
+    { "type": "Feature", "properties": { "nama": "Simpang KSU", "zona": "Zona 1", "color": "#38bdf8", "petugas": 0, "unit": "Gatur (Plot Zona 1)" }, "geometry": { "type": "Point", "coordinates": [106.8385, -6.4165] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Raden Saleh", "zona": "Zona 1", "color": "#38bdf8", "petugas": 0, "unit": "Gatur (Plot Zona 1)" }, "geometry": { "type": "Point", "coordinates": [106.8415, -6.4050] } },
+    { "type": "Feature", "properties": { "nama": "Simpangan Depok", "zona": "Zona 1", "color": "#38bdf8", "petugas": 7, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8615, -6.4104] } },
+
+    { "type": "Feature", "properties": { "nama": "Posko / Stasiun Citayam", "zona": "Zona 2", "color": "#a855f7", "petugas": 9, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8025, -6.4488] } },
+    { "type": "Feature", "properties": { "nama": "Simpang GDC", "zona": "Zona 2", "color": "#a855f7", "petugas": 16, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8275, -6.4150] } },
+    { "type": "Feature", "properties": { "nama": "Kantor Balaikota Depok", "zona": "Zona 2", "color": "#a855f7", "petugas": 7, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8225, -6.3945] } },
+
+    { "type": "Feature", "properties": { "nama": "Simpang Beji", "zona": "Zona 3", "color": "#f59e0b", "petugas": 12, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8143, -6.3889] } },
+    { "type": "Feature", "properties": { "nama": "Simpang RTM", "zona": "Zona 3", "color": "#f59e0b", "petugas": 6, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8425, -6.3578] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Kukusan", "zona": "Zona 3", "color": "#f59e0b", "petugas": 5, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8195, -6.3685] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Margonda–Juanda", "zona": "Zona 3", "color": "#f59e0b", "petugas": 8, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8280, -6.3800] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Ramanda", "zona": "Zona 3", "color": "#f59e0b", "petugas": 0, "unit": "Gatur (Plot Zona 3)" }, "geometry": { "type": "Point", "coordinates": [106.8240, -6.3921] } },
+
+    { "type": "Feature", "properties": { "nama": "Simpang Sengon", "zona": "Zona 4", "color": "#ec4899", "petugas": 9, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8105, -6.3985] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Kodim", "zona": "Zona 4", "color": "#ec4899", "petugas": 6, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8055, -6.3968] } },
+    { "type": "Feature", "properties": { "nama": "Simpang BDN", "zona": "Zona 4", "color": "#ec4899", "petugas": 6, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.8165, -6.3988] } },
+
+    { "type": "Feature", "properties": { "nama": "Simpang Parung Bingung", "zona": "Zona 5", "color": "#ef4444", "petugas": 12, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.7845, -6.3950] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Bojongsari", "zona": "Zona 5", "color": "#ef4444", "petugas": 7, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.7417, -6.4046] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Pengasinan", "zona": "Zona 5", "color": "#ef4444", "petugas": 5, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.7556, -6.4076] } },
+
+    { "type": "Feature", "properties": { "nama": "Simpang Limo", "zona": "Zona 6", "color": "#14b8a6", "petugas": 6, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.7805, -6.3568] } },
+    { "type": "Feature", "properties": { "nama": "Simpang Cinere", "zona": "Zona 6", "color": "#14b8a6", "petugas": 5, "unit": "Gatur" }, "geometry": { "type": "Point", "coordinates": [106.7835, -6.3325] } },
+
+    { "type": "Feature", "properties": { "nama": "PLN–GDC (Posko TRC)", "zona": "Operasional", "color": "#facc15", "petugas": 18, "unit": "TRC" }, "geometry": { "type": "Point", "coordinates": [106.8305, -6.4185] } },
+    { "type": "Feature", "properties": { "nama": "Pasar Pal–Tugu", "zona": "Operasional", "color": "#22c55e", "petugas": 2, "unit": "Parkir" }, "geometry": { "type": "Point", "coordinates": [106.8665, -6.3642] } },
+    { "type": "Feature", "properties": { "nama": "Parkir SDN Anyelir", "zona": "Operasional", "color": "#22c55e", "petugas": 3, "unit": "Parkir" }, "geometry": { "type": "Point", "coordinates": [106.8255, -6.3948] } },
+    { "type": "Feature", "properties": { "nama": "Alun-Alun Wilayah Barat", "zona": "Operasional", "color": "#22c55e", "petugas": 5, "unit": "Parkir" }, "geometry": { "type": "Point", "coordinates": [106.7425, -6.3920] } },
+    { "type": "Feature", "properties": { "nama": "Park and Ride Sawangan", "zona": "Operasional", "color": "#22c55e", "petugas": 4, "unit": "Parkir" }, "geometry": { "type": "Point", "coordinates": [106.7665, -6.4035] } },
+    { "type": "Feature", "properties": { "nama": "Kantor Dishub (Cilodong)", "zona": "Operasional", "color": "#e2e8f0", "petugas": 12, "unit": "Staf & Piket" }, "geometry": { "type": "Point", "coordinates": [106.8398, -6.4325] } }
+  ]
+}
+```[cite: 10, 11, 12, 13, 14, 15, 16, 17, 18]
+
+---
+
+### 2. Tambahkan ke `index.html` (Cukup 2 Potongan Kecil)
+
+**A.** Di dalam `<div class="layer-list">` bagian **Layer Peta**, tambahkan baris checkbox ini:
+```html
+<label class="layer-item">
+  <span class="layer-left"><span class="line-icon" style="background:#ef4444; border-radius:50%; width:10px; height:10px;"></span> Titik Gatur Dishub (Zona 1–6)</span>
+  <input id="chkGatur" type="checkbox" onchange="toggleLayer('gatur-layer', this.checked)" />
+</label>
