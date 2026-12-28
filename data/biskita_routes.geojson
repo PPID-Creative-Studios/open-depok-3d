@@ -1,0 +1,57 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "koridor": "K1",
+        "nama": "BisKita Trans Depok Koridor 1",
+        "rute": "Terminal Depok ↔ Stasiun LRT Harjamukti",
+        "tarif": "Rp 6.000 (Umum) / Rp 2.000 (Khusus) - berlaku 1 Jan 2027"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [106.8218, -6.3996],
+          [106.8240, -6.3948],
+          [106.8275, -6.3942],
+          [106.8322, -6.3976],
+          [106.8355, -6.4018],
+          [106.8415, -6.4038],
+          [106.8475, -6.4025],
+          [106.8555, -6.3998],
+          [106.8632, -6.3950],
+          [106.8678, -6.3865],
+          [106.8712, -6.3782],
+          [106.8755, -6.3738],
+          [106.8855, -6.3728]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "koridor": "K2",
+        "nama": "BisKita Trans Depok Koridor 2",
+        "rute": "Terminal Depok ↔ Perumahan Garden Sawangan (Bojongsari)",
+        "tarif": "Rp 6.000 (Umum) / Rp 2.000 (Khusus)"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [106.8218, -6.3996],
+          [106.8145, -6.3982],
+          [106.8075, -6.3985],
+          [106.7985, -6.3978],
+          [106.7912, -6.3974],
+          [106.7845, -6.3976],
+          [106.7745, -6.3985],
+          [106.7638, -6.4012],
+          [106.7535, -6.4022],
+          [106.7432, -6.4028],
+          [106.7365, -6.4045]
+        ]
+      }
+    }
+  ]
+}
