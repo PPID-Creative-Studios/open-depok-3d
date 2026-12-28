@@ -209,7 +209,11 @@
     <div class="section-title">Layer Peta</div>
     <div class="layer-list">
       <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#ef4444; border-radius:50%; width:10px; height:10px;"></span> Titik Gatur Dishub (<span id="gaturCount">0</span>)</span>
+        <span class="layer-left"><span class="line-icon" style="background:#10b981; border-radius:50%; width:10px; height:10px; border:1.5px solid #fff;"></span> CCTV Dishub (66 Titik)</span>
+        <input id="chkCCTV" type="checkbox" checked onchange="toggleLayer('cctv-layer', this.checked)" />
+      </label>
+      <label class="layer-item">
+        <span class="layer-left"><span class="line-icon" style="background:#38bdf8; border-radius:50%; width:10px; height:10px;"></span> Titik Gatur Manual (<span id="gaturCount">0</span>)</span>
         <input id="chkGatur" type="checkbox" checked onchange="toggleLayer('gatur-layer', this.checked)" />
       </label>
       <label class="layer-item">
@@ -227,10 +231,9 @@
     </div>
 
     <div class="legend">
-      <span><i class="swatch" style="background:#10b981;"></i> Lancar</span>
+      <span><i class="swatch" style="background:#10b981;"></i> Online / Lancar</span>
       <span><i class="swatch" style="background:#facc15;"></i> Padat</span>
-      <span><i class="swatch" style="background:#f97316;"></i> Tinggi</span>
-      <span><i class="swatch" style="background:#ef4444;"></i> Kritis</span>
+      <span><i class="swatch" style="background:#ef4444;"></i> Offline / Kritis</span>
       <span><i class="swatch" style="background:#64748b;"></i> Ditutup</span>
     </div>
 
@@ -257,10 +260,91 @@
       close:     { label: 'Ditutup', color: '#ef4444', delta: 0, spill: 12 }
     };
 
-    // Kosongkan default — semua titik gatur ditambahkan manual agar 100% presisi
-    let gaturGeoJSON = {
+    // Titik gatur manual (kosong default biar bersih)
+    let gaturGeoJSON = { type: 'FeatureCollection', features: [] };
+
+    // Data Resmi 66 CCTV Dishub Kota Depok (snapshot 14:46:02 WIB)
+    const rawCCTV = [
+      { ip: "20.22.80.2", nama: "PASAR PUCUNG 1", lat: -6.4458071, lng: 106.8284587, on: 1 },
+      { ip: "20.22.80.5", nama: "SP Sektor Melati 2", lat: -6.44498, lng: 106.8295961, on: 1 },
+      { ip: "20.22.80.3", nama: "SP PASAR PUCUNG", lat: -6.446229, lng: 106.828477, on: 1 },
+      { ip: "20.22.80.4", nama: "SP SEKTOR MELATI", lat: -6.4448637, lng: 106.8298027, on: 1 },
+      { ip: "20.22.80.8", nama: "SP BBM A", lat: -6.4065033, lng: 106.8520034, on: 1 },
+      { ip: "20.22.80.9", nama: "SP BBM", lat: -6.4067651, lng: 106.8521242, on: 0 },
+      { ip: "20.22.80.12", nama: "SP PEKAPURAN 1", lat: -6.385272, lng: 106.867415, on: 1 },
+      { ip: "20.22.80.16", nama: "SP JEMBATAN STINK", lat: -6.3981075, lng: 106.8109412, on: 1 },
+      { ip: "20.22.80.20", nama: "SP 4 GANDUL", lat: -6.339843, lng: 106.793552, on: 1 },
+      { ip: "20.22.80.21", nama: "SP 4 GANDUL", lat: -6.339861, lng: 106.793544, on: 1 },
+      { ip: "20.22.80.25", nama: "SP KSU TOLE ISKANDAR 2", lat: -6.4042727, lng: 106.8385257, on: 1 },
+      { ip: "20.22.80.24", nama: "SP KSU TOLE ISKANDAR", lat: -6.403959, lng: 106.838482, on: 1 },
+      { ip: "20.22.80.30", nama: "SP HEX CIPAYUNG", lat: -6.4414257, lng: 106.7976008, on: 0 },
+      { ip: "10.10.90.58", nama: "UI USBI Arah Jakarta", lat: -6.3576249, lng: 106.8325089, on: 1 },
+      { ip: "10.10.90.59", nama: "UI UBSI Arah Margonda", lat: -6.3569933, lng: 106.8329523, on: 1 },
+      { ip: "10.10.90.34", nama: "Simpang GDC 1", lat: -6.4102667, lng: 106.8168142, on: 1 },
+      { ip: "10.10.90.35", nama: "Simpang GDC 2", lat: -6.4106572, lng: 106.8167474, on: 1 },
+      { ip: "10.10.90.42", nama: "Ir.Juanda Adikarya 1", lat: -6.3779862, lng: 106.8346508, on: 1 },
+      { ip: "10.10.90.66", nama: "Ir.Juanda Arah Saminten", lat: -6.3792928, lng: 106.8491199, on: 0 },
+      { ip: "10.10.90.2", nama: "JPO Detos-Margo City 1", lat: -6.3691452, lng: 106.8338153, on: 0 },
+      { ip: "10.10.90.3", nama: "JPO Detos-Margo City 2", lat: -6.3692289, lng: 106.834037, on: 1 },
+      { ip: "10.10.90.18", nama: "Jembatan Panus", lat: -6.4006347, lng: 106.8317285, on: 1 },
+      { ip: "10.30.23.131", nama: "Dermaga Komunitas Ciliwung Depok", lat: -6.411459, lng: 106.8186326, on: 0 },
+      { ip: "10.30.27.3", nama: "Pospol Turjagwali", lat: -6.3767362, lng: 106.8318567, on: 1 },
+      { ip: "10.30.18.60", nama: "Taman Elok Duren Seribu", lat: -6.4260709, lng: 106.737032, on: 0 },
+      { ip: "20.22.80.10", nama: "SP GANG NANGKA 1", lat: -6.398065, lng: 106.864835, on: 0 },
+      { ip: "20.22.80.11", nama: "SP GANG NANGKA 2", lat: -6.3980454, lng: 106.8643434, on: 1 },
+      { ip: "20.22.80.51", nama: "SP POLSEK SUKMAJAYA", lat: -6.405207, lng: 106.850148, on: 1 },
+      { ip: "20.22.80.52", nama: "SP RADEN SALEH", lat: -6.404231, lng: 106.840778, on: 1 },
+      { ip: "20.22.80.53", nama: "SP AL HUDA 1", lat: -6.403784, lng: 106.83721, on: 1 },
+      { ip: "20.22.80.54", nama: "SP AL HUDA 2", lat: -6.4032702, lng: 106.8367584, on: 1 },
+      { ip: "20.22.80.60", nama: "SP MARGO", lat: -6.372302, lng: 106.833061, on: 1 },
+      { ip: "20.22.80.61", nama: "SP MARGO 2", lat: -6.374013, lng: 106.832464, on: 1 },
+      { ip: "20.22.80.64", nama: "Terowongan Dewi Sartika", lat: -6.39973, lng: 106.818343, on: 0 },
+      { ip: "20.22.80.65", nama: "Terowongan Dewi Sartika 2", lat: -6.3982527, lng: 106.819981, on: 0 },
+      { ip: "20.22.80.67", nama: "SP JATIJAJAR", lat: -6.410334, lng: 106.861454, on: 1 },
+      { ip: "20.22.80.68", nama: "SP JATIJAJAR 2", lat: -6.4101849, lng: 106.8605206, on: 1 },
+      { ip: "10.10.90.60", nama: "UI UBSI Margonda", lat: -6.3580666, lng: 106.8327728, on: 0 },
+      { ip: "10.10.90.50", nama: "Lingkar UI Arah Jakarta", lat: -6.3550119, lng: 106.8327259, on: 1 },
+      { ip: "10.10.90.11", nama: "JPO Ramayana 1", lat: -6.3917062, lng: 106.8250541, on: 1 },
+      { ip: "10.10.90.43", nama: "Ir.Juanda Adikarya 2", lat: -6.3783166, lng: 106.8351759, on: 1 },
+      { ip: "10.10.90.10", nama: "JPO Ramayana 2", lat: -6.3917932, lng: 106.8245922, on: 0 },
+      { ip: "10.30.18.69", nama: "Taman Pondok Sukmajaya", lat: -6.3725161, lng: 106.8494615, on: 1 },
+      { ip: "10.30.18.29", nama: "Taman Jawa Beji", lat: -6.3847, lng: 106.8122, on: 1 },
+      { ip: "10.30.18.76", nama: "Taman Tapos 1", lat: -6.4321476, lng: 106.8864237, on: 1 },
+      { ip: "10.30.18.77", nama: "Taman Tapos 2", lat: -6.4321449, lng: 106.8862662, on: 0 },
+      { ip: "10.30.18.44", nama: "Taman Beji Timur", lat: -6.381805, lng: 106.822055, on: 1 },
+      { ip: "20.22.80.14", nama: "SP AKSES UI 1", lat: -6.3548885, lng: 106.845941, on: 0 },
+      { ip: "20.22.80.15", nama: "SP AKSES UI 2", lat: -6.354939, lng: 106.8465465, on: 0 },
+      { ip: "20.22.80.69", nama: "SP Parung Bingung", lat: -6.394687, lng: 106.772802, on: 1 },
+      { ip: "20.22.80.13", nama: "SP PEKAPURAN 2", lat: -6.385598, lng: 106.867381, on: 1 },
+      { ip: "20.22.80.17", nama: "SP JEMBATAN STINK", lat: -6.398656, lng: 106.8107317, on: 0 },
+      { ip: "20.22.80.22", nama: "SP WATES", lat: -6.361128, lng: 106.74798, on: 0 },
+      { ip: "20.22.80.23", nama: "SP WATES 2", lat: -6.363887, lng: 106.746564, on: 0 },
+      { ip: "20.22.80.62", nama: "SP KODIM", lat: -6.3946159, lng: 106.7949402, on: 0 },
+      { ip: "20.22.80.26", nama: "SP Tugu Batu", lat: -6.402829, lng: 106.770825, on: 1 },
+      { ip: "20.22.80.27", nama: "SP TUGU BATU 2", lat: -6.4033237, lng: 106.7698932, on: 1 },
+      { ip: "20.22.80.6", nama: "SP PLN GDC", lat: -6.418441, lng: 106.826337, on: 0 },
+      { ip: "20.22.80.7", nama: "SP PLN GDC 2", lat: -6.419253, lng: 106.827479, on: 1 },
+      { ip: "20.22.80.70", nama: "SP PARUNG BINGUNG 2", lat: -6.3944, lng: 106.7724, on: 0 },
+      { ip: "20.22.80.28", nama: "Pesona Khayangan", lat: -6.3827477, lng: 106.829991, on: 1 },
+      { ip: "20.22.80.29", nama: "Pesona Khayangan 2", lat: -6.382459, lng: 106.829999, on: 1 },
+      { ip: "20.22.80.63", nama: "PJU BALAI KOTA", lat: -6.394352, lng: 106.823068, on: 1 },
+      { ip: "20.22.80.56", nama: "Lajur Kartini", lat: -6.404183, lng: 106.81907, on: 0 },
+      { ip: "20.22.80.57", nama: "SP GDC", lat: -6.410489, lng: 106.8166218, on: 0 },
+      { ip: "10.30.27.4", nama: "Pospol Turjagwali 2", lat: -6.3762313, lng: 106.8287898, on: 1 }
+    ];
+
+    const cctvGeoJSON = {
       type: 'FeatureCollection',
-      features: []
+      features: rawCCTV.map((c) => ({
+        type: 'Feature',
+        properties: {
+          ip: c.ip,
+          nama: c.nama,
+          status: c.on === 1 ? 'Online' : 'Offline',
+          color: c.on === 1 ? '#10b981' : '#ef4444'
+        },
+        geometry: { type: 'Point', coordinates: [parseFloat(c.lng), parseFloat(c.lat)] }
+      }))
     };
 
     const map = new maplibregl.Map({
@@ -615,6 +699,20 @@
       map.addSource('k2-src', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: k2ExactCoords } } });
       map.addLayer({ id: 'k2-route', type: 'line', source: 'k2-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#10b981', 'line-width': 3.5, 'line-opacity': 0.95 } });
 
+      // Layer 66 CCTV Resmi Dishub Depok
+      map.addSource('cctv-src', { type: 'geojson', data: cctvGeoJSON });
+      map.addLayer({
+        id: 'cctv-layer',
+        type: 'circle',
+        source: 'cctv-src',
+        paint: {
+          'circle-radius': 6.5,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#ffffff'
+        }
+      });
+
       map.addSource('gatur-src', { type: 'geojson', data: gaturGeoJSON });
       map.addLayer({
         id: 'gatur-layer',
@@ -658,6 +756,18 @@
           updateGaturLayer();
           document.getElementById('gaturNama').value = '';
           document.getElementById('gaturHint').innerHTML = `✅ Ditambahkan: <b>${nama}</b> (${lng}, ${lat}). Klik lagi atau matikan mode.`;
+          return;
+        }
+        const cctvHits = map.queryRenderedFeatures(e.point, { layers: ['cctv-layer'] });
+        if (cctvHits.length > 0) {
+          const p = cctvHits[0].properties;
+          const coords = cctvHits[0].geometry.coordinates;
+          const badge = p.status === 'Online'
+            ? '<span style="color:#10b981;font-weight:700;">● ONLINE</span>'
+            : '<span style="color:#ef4444;font-weight:700;">● OFFLINE</span>';
+          new maplibregl.Popup().setLngLat(coords)
+            .setHTML(`<b>📹 ${p.nama}</b><br/>Status: ${badge}<br/><span style="font-size:10px;color:#64748b;">[${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}]</span><br/><a href="https://dishub.depok.go.id/cctv" target="_blank" style="display:inline-block;margin-top:6px;padding:3px 8px;background:#0284c7;color:#fff;text-decoration:none;border-radius:4px;font-size:10px;">Buka Live di Dishub ↗</a>`)
+            .addTo(map);
           return;
         }
         const gaturHits = map.queryRenderedFeatures(e.point, { layers: ['gatur-layer'] });
