@@ -273,6 +273,10 @@
     <div class="section-title">Layer Peta</div>
     <div class="layer-list">
       <label class="layer-item">
+        <span class="layer-left"><span class="line-icon" style="background:linear-gradient(90deg,#10b981,#facc15,#ef4444);"></span> Live Traffic (TomTom)</span>
+        <input id="chkTomTom" type="checkbox" checked onchange="toggleLayer('tomtom-traffic-layer', this.checked)" />
+      </label>
+      <label class="layer-item">
         <span class="layer-left"><span class="line-icon" style="background:#10b981; border-radius:50%; width:10px; height:10px; border:1.5px solid #fff;"></span> CCTV Dishub (66 Titik)</span>
         <input id="chkCCTV" type="checkbox" checked onchange="toggleLayer('cctv-layer', this.checked)" />
       </label>
@@ -281,7 +285,7 @@
         <input id="chkGatur" type="checkbox" checked onchange="toggleLayer('gatur-layer', this.checked)" />
       </label>
       <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#10b981;"></span> Heatmap Arus (662 Ruas)</span>
+        <span class="layer-left"><span class="line-icon" style="background:#10b981;"></span> Heatmap Simulasi (662 Ruas)</span>
         <input id="chkHeatmap" type="checkbox" onchange="toggleLayer('road-network-layer', this.checked)" />
       </label>
       <label class="layer-item">
@@ -315,6 +319,7 @@
 
   <script>
     const BASE_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+    const TOMTOM_API_KEY = 'LWu5W0hsi02Whg4zepzPlXrTvOX0aRc2';
     let isDark = true;
     let rawGeoJSON = null;
 
@@ -858,6 +863,20 @@
           }
         }, labelLayerId);
       }
+
+      map.addSource('tomtom-traffic-src', {
+        type: 'raster',
+        tiles: [
+          `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TOMTOM_API_KEY}`
+        ],
+        tileSize: 256
+      });
+      map.addLayer({
+        id: 'tomtom-traffic-layer',
+        type: 'raster',
+        source: 'tomtom-traffic-src',
+        paint: { 'raster-opacity': 0.9 }
+      });
 
       map.addSource('road-network-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({
