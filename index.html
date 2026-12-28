@@ -23,7 +23,7 @@
       padding: 14px 16px;
       border-radius: 12px;
       border: 1px solid rgba(56, 189, 248, 0.25);
-      width: 325px;
+      width: 330px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.55);
       max-height: 92vh;
       overflow-y: auto;
@@ -53,7 +53,7 @@
     .metric-val.bad { color: #ef4444; }
     .metric-val.ok { color: #10b981; }
 
-    select, input[type="text"] {
+    select, input[type="text"], input[type="number"] {
       width: 100%;
       background: #0f172a;
       color: #f8fafc;
@@ -64,6 +64,7 @@
       margin-bottom: 6px;
     }
 
+    .row-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 6px; }
     .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     button {
       background: #1e293b;
@@ -81,8 +82,9 @@
     button.success { background: #10b981; border-color: #34d399; color: #090d16; font-weight: 700; }
     button.danger { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
     button.active-draw { background: #f59e0b; border-color: #fbbf24; color: #090d16; font-weight: 700; }
+    button.active-gatur { background: #ef4444; border-color: #f87171; color: #fff; font-weight: 700; }
 
-    .scenario-list { display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto; }
+    .scenario-list { display: flex; flex-direction: column; gap: 5px; max-height: 120px; overflow-y: auto; }
     .scenario-item {
       display: flex;
       align-items: center;
@@ -173,17 +175,41 @@
     <div id="scenarioList" class="scenario-list">
       <div class="hint" style="margin:0;">Belum ada skenario. Mulai gambar di atas!</div>
     </div>
-
-    <div class="btn-grid" style="margin-top:8px;">
-      <button onclick="exportScenarios()">💾 Export JSON</button>
-      <button onclick="document.getElementById('importFile').click()">📂 Import JSON</button>
+    <div class="btn-grid" style="margin-top:6px;">
+      <button onclick="exportScenarios()">💾 Export Skenario</button>
+      <button onclick="document.getElementById('importFile').click()">📂 Import Skenario</button>
       <input id="importFile" type="file" accept=".json" style="display:none;" onchange="importScenarios(event)" />
+    </div>
+
+    <div class="section-title">Tambah Titik Gatur Presisi</div>
+    <select id="gaturZona">
+      <option value="Zona 1|#38bdf8">Zona 1 (Biru Muda)</option>
+      <option value="Zona 2|#a855f7">Zona 2 (Ungu)</option>
+      <option value="Zona 3|#f59e0b">Zona 3 (Oranye)</option>
+      <option value="Zona 4|#ec4899">Zona 4 (Pink)</option>
+      <option value="Zona 5|#ef4444">Zona 5 (Merah)</option>
+      <option value="Zona 6|#14b8a6">Zona 6 (Teal)</option>
+      <option value="Operasional|#22c55e">Operasional / Parkir (Hijau)</option>
+      <option value="Operasional|#facc15">Operasional / TRC (Kuning)</option>
+    </select>
+    <div class="row-2">
+      <input id="gaturNama" type="text" placeholder="Nama simpang / lokasi" />
+      <input id="gaturPetugas" type="number" min="0" placeholder="Personel" />
+    </div>
+    <div class="btn-grid">
+      <button id="btnAddGatur" class="full" onclick="toggleAddGatur()">📍 Klik Peta untuk Tambah Titik</button>
+      <button onclick="exportGatur()">💾 Export Titik JSON</button>
+      <button onclick="document.getElementById('importGaturFile').click()">📂 Import Titik JSON</button>
+      <input id="importGaturFile" type="file" accept=".json" style="display:none;" onchange="importGatur(event)" />
+    </div>
+    <div class="hint" id="gaturHint">
+      Zoom in ke simpang yang pas, klik tombol di atas, lalu klik titiknya di peta. Klik titik yang sudah ada untuk menghapusnya.
     </div>
 
     <div class="section-title">Layer Peta</div>
     <div class="layer-list">
       <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#ef4444; border-radius:50%; width:10px; height:10px;"></span> Titik Gatur Dishub (Zona 1–6)</span>
+        <span class="layer-left"><span class="line-icon" style="background:#ef4444; border-radius:50%; width:10px; height:10px;"></span> Titik Gatur Dishub (<span id="gaturCount">0</span>)</span>
         <input id="chkGatur" type="checkbox" checked onchange="toggleLayer('gatur-layer', this.checked)" />
       </label>
       <label class="layer-item">
@@ -220,6 +246,7 @@
     let rawGeoJSON = null;
 
     let isDrawing = false;
+    let isAddingGatur = false;
     let draftCoords = [];
     let scenarios = [];
 
@@ -230,44 +257,10 @@
       close:     { label: 'Ditutup', color: '#ef4444', delta: 0, spill: 12 }
     };
 
-    // Data Titik Gatur Dishub Kota Depok (SP No. 800/259/Bimkestib/X/2026) tertanam langsung
-    const gaturGeoJSON = {
+    // Kosongkan default — semua titik gatur ditambahkan manual agar 100% presisi
+    let gaturGeoJSON = {
       type: 'FeatureCollection',
-      features: [
-        { type: 'Feature', properties: { nama: 'Simpang Pasar Pucung', zona: 'Zona 1', color: '#38bdf8', petugas: 12, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8465, -6.4258] } },
-        { type: 'Feature', properties: { nama: 'Simpang Al-Huda', zona: 'Zona 1', color: '#38bdf8', petugas: 16, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8358, -6.4212] } },
-        { type: 'Feature', properties: { nama: 'Simpang KSU', zona: 'Zona 1', color: '#38bdf8', petugas: 0, unit: 'Gatur (Plot Zona 1)' }, geometry: { type: 'Point', coordinates: [106.8385, -6.4165] } },
-        { type: 'Feature', properties: { nama: 'Simpang Raden Saleh', zona: 'Zona 1', color: '#38bdf8', petugas: 0, unit: 'Gatur (Plot Zona 1)' }, geometry: { type: 'Point', coordinates: [106.8415, -6.4050] } },
-        { type: 'Feature', properties: { nama: 'Simpangan Depok', zona: 'Zona 1', color: '#38bdf8', petugas: 7, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8615, -6.4104] } },
-
-        { type: 'Feature', properties: { nama: 'Posko / Stasiun Citayam', zona: 'Zona 2', color: '#a855f7', petugas: 9, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8025, -6.4488] } },
-        { type: 'Feature', properties: { nama: 'Simpang GDC', zona: 'Zona 2', color: '#a855f7', petugas: 16, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8275, -6.4150] } },
-        { type: 'Feature', properties: { nama: 'Kantor Balaikota Depok', zona: 'Zona 2', color: '#a855f7', petugas: 7, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8225, -6.3945] } },
-
-        { type: 'Feature', properties: { nama: 'Simpang Beji', zona: 'Zona 3', color: '#f59e0b', petugas: 12, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8143, -6.3889] } },
-        { type: 'Feature', properties: { nama: 'Simpang RTM', zona: 'Zona 3', color: '#f59e0b', petugas: 6, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8425, -6.3578] } },
-        { type: 'Feature', properties: { nama: 'Simpang Kukusan', zona: 'Zona 3', color: '#f59e0b', petugas: 5, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8195, -6.3685] } },
-        { type: 'Feature', properties: { nama: 'Simpang Margonda–Juanda', zona: 'Zona 3', color: '#f59e0b', petugas: 8, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8280, -6.3800] } },
-        { type: 'Feature', properties: { nama: 'Simpang Ramanda', zona: 'Zona 3', color: '#f59e0b', petugas: 0, unit: 'Gatur (Plot Zona 3)' }, geometry: { type: 'Point', coordinates: [106.8240, -6.3921] } },
-
-        { type: 'Feature', properties: { nama: 'Simpang Sengon', zona: 'Zona 4', color: '#ec4899', petugas: 9, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8105, -6.3985] } },
-        { type: 'Feature', properties: { nama: 'Simpang Kodim', zona: 'Zona 4', color: '#ec4899', petugas: 6, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8055, -6.3968] } },
-        { type: 'Feature', properties: { nama: 'Simpang BDN', zona: 'Zona 4', color: '#ec4899', petugas: 6, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.8165, -6.3988] } },
-
-        { type: 'Feature', properties: { nama: 'Simpang Parung Bingung', zona: 'Zona 5', color: '#ef4444', petugas: 12, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.7845, -6.3950] } },
-        { type: 'Feature', properties: { nama: 'Simpang Bojongsari', zona: 'Zona 5', color: '#ef4444', petugas: 7, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.7417, -6.4046] } },
-        { type: 'Feature', properties: { nama: 'Simpang Pengasinan', zona: 'Zona 5', color: '#ef4444', petugas: 5, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.7556, -6.4076] } },
-
-        { type: 'Feature', properties: { nama: 'Simpang Limo', zona: 'Zona 6', color: '#14b8a6', petugas: 6, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.7805, -6.3568] } },
-        { type: 'Feature', properties: { nama: 'Simpang Cinere', zona: 'Zona 6', color: '#14b8a6', petugas: 5, unit: 'Gatur' }, geometry: { type: 'Point', coordinates: [106.7835, -6.3325] } },
-
-        { type: 'Feature', properties: { nama: 'PLN–GDC (Posko TRC)', zona: 'Operasional', color: '#facc15', petugas: 18, unit: 'TRC' }, geometry: { type: 'Point', coordinates: [106.8305, -6.4185] } },
-        { type: 'Feature', properties: { nama: 'Pasar Pal–Tugu', zona: 'Operasional', color: '#22c55e', petugas: 2, unit: 'Parkir' }, geometry: { type: 'Point', coordinates: [106.8665, -6.3642] } },
-        { type: 'Feature', properties: { nama: 'Parkir SDN Anyelir', zona: 'Operasional', color: '#22c55e', petugas: 3, unit: 'Parkir' }, geometry: { type: 'Point', coordinates: [106.8255, -6.3948] } },
-        { type: 'Feature', properties: { nama: 'Alun-Alun Wilayah Barat', zona: 'Operasional', color: '#22c55e', petugas: 5, unit: 'Parkir' }, geometry: { type: 'Point', coordinates: [106.7425, -6.3920] } },
-        { type: 'Feature', properties: { nama: 'Park and Ride Sawangan', zona: 'Operasional', color: '#22c55e', petugas: 4, unit: 'Parkir' }, geometry: { type: 'Point', coordinates: [106.7665, -6.4035] } },
-        { type: 'Feature', properties: { nama: 'Kantor Dishub (Cilodong)', zona: 'Operasional', color: '#e2e8f0', petugas: 12, unit: 'Staf & Piket' }, geometry: { type: 'Point', coordinates: [106.8398, -6.4325] } }
-      ]
+      features: []
     };
 
     const map = new maplibregl.Map({
@@ -342,6 +335,13 @@
       });
     }
 
+    function updateGaturLayer() {
+      const src = map.getSource('gatur-src');
+      if (src) src.setData(gaturGeoJSON);
+      const countEl = document.getElementById('gaturCount');
+      if (countEl) countEl.innerText = gaturGeoJSON.features.length;
+    }
+
     function renderScenarioList() {
       const el = document.getElementById('scenarioList');
       if (scenarios.length === 0) {
@@ -372,6 +372,7 @@
     }
 
     function toggleDraw() {
+      if (isAddingGatur) toggleAddGatur();
       isDrawing = true;
       draftCoords = [];
       updateDraftLayer();
@@ -393,6 +394,30 @@
       document.getElementById('btnCancel').style.display = 'none';
       document.getElementById('drawHint').innerHTML = 'Klik <b>Mulai Gambar</b> lalu klik titik-titik koordinat di jalan mana pun di Depok.';
       map.getCanvas().style.cursor = '';
+    }
+
+    function toggleAddGatur() {
+      if (isDrawing) cancelDraw();
+      isAddingGatur = !isAddingGatur;
+      const btn = document.getElementById('btnAddGatur');
+      const hint = document.getElementById('gaturHint');
+      if (isAddingGatur) {
+        btn.classList.add('active-gatur');
+        btn.innerText = '🛑 Matikan Mode Tambah Titik';
+        hint.innerHTML = 'Mode <b>AKTIF</b>: klik tepat di tengah persimpangan pada peta untuk menaruh titik baru.';
+        map.getCanvas().style.cursor = 'crosshair';
+      } else {
+        btn.classList.remove('active-gatur');
+        btn.innerText = '📍 Klik Peta untuk Tambah Titik';
+        hint.innerHTML = 'Zoom in ke simpang yang pas, klik tombol di atas, lalu klik titiknya di peta. Klik titik yang sudah ada untuk menghapusnya.';
+        map.getCanvas().style.cursor = '';
+      }
+    }
+
+    function deleteGatur(id) {
+      gaturGeoJSON.features = gaturGeoJSON.features.filter((f) => f.properties.id !== id);
+      updateGaturLayer();
+      document.querySelectorAll('.maplibregl-popup').forEach((p) => p.remove());
     }
 
     function saveScenario() {
@@ -503,7 +528,35 @@
             recomputeTraffic();
           }
         } catch (err) {
-          alert('File JSON tidak valid.');
+          alert('File JSON skenario tidak valid.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportGatur() {
+      const blob = new Blob([JSON.stringify(gaturGeoJSON, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'titik-gatur-depok.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importGatur(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data && data.type === 'FeatureCollection' && Array.isArray(data.features)) {
+            gaturGeoJSON = data;
+            updateGaturLayer();
+          }
+        } catch (err) {
+          alert('File JSON titik gatur tidak valid.');
         }
       };
       reader.readAsText(file);
@@ -562,7 +615,6 @@
       map.addSource('k2-src', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: k2ExactCoords } } });
       map.addLayer({ id: 'k2-route', type: 'line', source: 'k2-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#10b981', 'line-width': 3.5, 'line-opacity': 0.95 } });
 
-      // Layer Titik Gatur Dishub (Zona 1-6 & Operasional)
       map.addSource('gatur-src', { type: 'geojson', data: gaturGeoJSON });
       map.addLayer({
         id: 'gatur-layer',
@@ -592,11 +644,28 @@
           document.getElementById('drawHint').innerHTML = `Titik tergambar: <b>${draftCoords.length}</b>. Lanjut klik atau tekan <b>Selesai & Simpan</b>.`;
           return;
         }
+        if (isAddingGatur) {
+          const [zona, color] = document.getElementById('gaturZona').value.split('|');
+          const nama = document.getElementById('gaturNama').value.trim() || `Titik ${zona}`;
+          const petugas = parseInt(document.getElementById('gaturPetugas').value || '0', 10);
+          const lng = Number(e.lngLat.lng.toFixed(6));
+          const lat = Number(e.lngLat.lat.toFixed(6));
+          gaturGeoJSON.features.push({
+            type: 'Feature',
+            properties: { id: 'g-' + Date.now(), nama, zona, color, petugas, unit: 'Gatur' },
+            geometry: { type: 'Point', coordinates: [lng, lat] }
+          });
+          updateGaturLayer();
+          document.getElementById('gaturNama').value = '';
+          document.getElementById('gaturHint').innerHTML = `✅ Ditambahkan: <b>${nama}</b> (${lng}, ${lat}). Klik lagi atau matikan mode.`;
+          return;
+        }
         const gaturHits = map.queryRenderedFeatures(e.point, { layers: ['gatur-layer'] });
         if (gaturHits.length > 0) {
           const p = gaturHits[0].properties;
-          new maplibregl.Popup().setLngLat(gaturHits[0].geometry.coordinates)
-            .setHTML(`<b>${p.nama}</b><br/>${p.zona} • ${p.unit}<br/>Personel: <b>${p.petugas > 0 ? p.petugas + ' orang' : 'Sesuai plot zona'}</b>`)
+          const coords = gaturHits[0].geometry.coordinates;
+          new maplibregl.Popup().setLngLat(coords)
+            .setHTML(`<b>${p.nama}</b><br/>${p.zona} • ${p.unit}<br/>Personel: <b>${p.petugas > 0 ? p.petugas + ' orang' : 'Sesuai plot zona'}</b><br/><span style="font-size:10px;color:#64748b;">[${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}]</span><br/><button onclick="deleteGatur('${p.id}')" style="margin-top:6px;padding:3px 8px;background:#ef4444;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;">🗑 Hapus Titik</button>`)
             .addTo(map);
           return;
         }
