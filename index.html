@@ -9,6 +9,7 @@
   <script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script src="https://unpkg.com/osmtogeojson@3.0.0-beta.5/osmtogeojson.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body, html { width: 100%; height: 100%; overflow: hidden; background: #090d16; }
@@ -168,6 +169,7 @@
     .controls-row button { flex: 1; }
     .hint { font-size: 10px; color: #94a3b8; margin-top: 6px; line-height: 1.4; }
     .cctv-video { width: 240px; height: 135px; background: #000; border-radius: 6px; margin-top: 6px; display: block; }
+    .cctv-status-msg { font-size: 10px; color: #f59e0b; margin-top: 4px; }
   </style>
 </head>
 <body>
@@ -287,8 +289,28 @@
       Zoom in ke simpang yang pas, klik tombol di atas, lalu klik titiknya di peta. Klik titik yang sudah ada untuk menghapusnya.
     </div>
 
+    <div class="section-title">Data OpenStreetMap Live (osmtogeojson)</div>
+    <div class="btn-grid">
+      <button id="btnOsmRefresh" class="full" onclick="refreshOsmRoads()">🔄 Refresh Jalan Arteri dari OSM</button>
+    </div>
+    <div id="osmStatus" class="hint" style="margin-top:4px;">
+      Tarik APILL, Halte, & Sekolah langsung dari Overpass API.
+    </div>
+
     <div class="section-title">Layer Peta</div>
     <div class="layer-list">
+      <label class="layer-item">
+        <span class="layer-left"><span class="line-icon" style="background:#facc15; border-radius:50%; width:10px; height:10px; border:1px solid #090d16;"></span> APILL / Traffic Signals (<span id="osmSignalsCount">0</span>)</span>
+        <input id="chkOsmSignals" type="checkbox" onchange="toggleOsmLayer('signals', this.checked)" />
+      </label>
+      <label class="layer-item">
+        <span class="layer-left"><span class="line-icon" style="background:#06b6d4; border-radius:50%; width:10px; height:10px; border:1px solid #fff;"></span> Halte Bus / BisKita (<span id="osmStopsCount">0</span>)</span>
+        <input id="chkOsmStops" type="checkbox" onchange="toggleOsmLayer('stops', this.checked)" />
+      </label>
+      <label class="layer-item">
+        <span class="layer-left"><span class="line-icon" style="background:#ec4899; border-radius:50%; width:10px; height:10px; border:1px solid #fff;"></span> Sekolah / Rawan Macet (<span id="osmSchoolsCount">0</span>)</span>
+        <input id="chkOsmSchools" type="checkbox" onchange="toggleOsmLayer('schools', this.checked)" />
+      </label>
       <label class="layer-item">
         <span class="layer-left"><span class="line-icon" style="background:linear-gradient(90deg,#f59e0b,#10b981);"></span> Animasi BisKita (deck.gl Trips)</span>
         <input id="chkDeckTrips" type="checkbox" checked />
@@ -310,7 +332,7 @@
         <input id="chkGatur" type="checkbox" checked onchange="toggleLayer('gatur-layer', this.checked)" />
       </label>
       <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#10b981;"></span> Heatmap Simulasi (662 Ruas)</span>
+        <span class="layer-left"><span class="line-icon" style="background:#10b981;"></span> Heatmap Simulasi (Arteri)</span>
         <input id="chkHeatmap" type="checkbox" onchange="toggleLayer('road-network-layer', this.checked)" />
       </label>
       <label class="layer-item">
@@ -345,6 +367,11 @@
   <script>
     const BASE_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
     const TOMTOM_API_KEY = 'LWu5W0hsi02Whg4zepzPlXrTvOX0aRc2';
+    const CCTV_STREAM_BASE = 'https://dishub.depok.go.id/cctv/hls/';
+    const CCTV_START_URL = 'https://dishub.depok.go.id/cctv/start-stream';
+    const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+    const DEPOK_BBOX = '-6.48,106.71,-6.31,106.92';
+
     let isDark = true;
     let rawGeoJSON = null;
 
@@ -354,6 +381,8 @@
     let scenarios = [];
     let currentTimeSlot = 'siang';
     let activeHls = null;
+
+    const osmLoaded = { signals: false, stops: false, schools: false };
 
     const TIME_SLOTS = {
       pagi:  { label: '06.00–09.00', shift: 'Shift Pagi (P)', delta: 16, secondaryDelta: 10 },
@@ -371,7 +400,6 @@
 
     let gaturGeoJSON = { type: 'FeatureCollection', features: [] };
 
-    // Tambahkan properti stream: "https://.../index.m3u8" bila link publik tersedia
     const rawCCTV = [
       { ip: "20.22.80.2", nama: "PASAR PUCUNG 1", lat: -6.4458071, lng: 106.8284587, on: 1 },
       { ip: "20.22.80.5", nama: "SP Sektor Melati 2", lat: -6.44498, lng: 106.8295961, on: 1 },
@@ -443,17 +471,20 @@
 
     const cctvGeoJSON = {
       type: 'FeatureCollection',
-      features: rawCCTV.map((c) => ({
-        type: 'Feature',
-        properties: {
-          ip: c.ip,
-          nama: c.nama,
-          stream: c.stream || '',
-          status: c.on === 1 ? 'Online' : 'Offline',
-          color: c.on === 1 ? '#10b981' : '#ef4444'
-        },
-        geometry: { type: 'Point', coordinates: [parseFloat(c.lng), parseFloat(c.lat)] }
-      }))
+      features: rawCCTV.map((c) => {
+        const streamId = c.ip.replaceAll('.', '');
+        return {
+          type: 'Feature',
+          properties: {
+            ip: c.ip,
+            nama: c.nama,
+            stream: c.stream || `${CCTV_STREAM_BASE}${streamId}.m3u8`,
+            status: c.on === 1 ? 'Online' : 'Offline',
+            color: c.on === 1 ? '#10b981' : '#ef4444'
+          },
+          geometry: { type: 'Point', coordinates: [parseFloat(c.lng), parseFloat(c.lat)] }
+        };
+      })
     };
 
     const dl = document.getElementById('flyDatalist');
@@ -481,9 +512,6 @@
     const k1ExactCoords = [[106.823982,-6.392067],[106.824373,-6.392275],[106.82507,-6.390965],[106.825524,-6.390167],[106.825656,-6.390175],[106.824589,-6.392154],[106.823605,-6.393944],[106.822608,-6.395049],[106.821796,-6.395795],[106.821304,-6.3966],[106.820993,-6.397198],[106.820285,-6.398525],[106.819991,-6.398971],[106.820008,-6.39911],[106.820272,-6.399244],[106.821066,-6.399324],[106.822047,-6.399476],[106.823316,-6.399708],[106.824621,-6.399901],[106.825434,-6.400053],[106.826214,-6.400281],[106.827133,-6.400613],[106.828029,-6.400749],[106.828826,-6.4008],[106.829407,-6.40088],[106.829899,-6.400808],[106.83051,-6.400637],[106.830873,-6.400744],[106.831236,-6.400986],[106.8318,-6.40135],[106.832057,-6.401722],[106.832106,-6.402408],[106.831981,-6.402981],[106.831926,-6.403187],[106.831965,-6.403356],[106.832176,-6.403481],[106.832616,-6.403599],[106.833347,-6.403784],[106.833732,-6.403891],[106.834329,-6.403858],[106.835314,-6.403701],[106.836311,-6.403481],[106.836746,-6.403422],[106.837238,-6.40365],[106.838187,-6.403884],[106.839165,-6.403979],[106.840123,-6.404032],[106.840776,-6.404169],[106.841282,-6.404348],[106.841551,-6.404363],[106.841858,-6.404096],[106.84204,-6.404043],[106.842244,-6.404161],[106.842606,-6.404515],[106.843123,-6.405098],[106.843438,-6.405495],[106.843453,-6.405703],[106.843415,-6.405924],[106.84343,-6.406081],[106.843515,-6.40622],[106.843685,-6.406338],[106.843853,-6.4064],[106.844534,-6.406178],[106.844762,-6.406065],[106.844885,-6.405879],[106.844901,-6.405568],[106.844861,-6.404705],[106.844925,-6.404422],[106.845084,-6.404261],[106.845249,-6.404206],[106.845456,-6.40423],[106.845719,-6.40444],[106.846148,-6.404877],[106.846437,-6.40503],[106.84686,-6.405015],[106.847151,-6.404975],[106.847498,-6.404987],[106.848002,-6.405145],[106.848752,-6.405167],[106.850137,-6.405222],[106.850552,-6.405255],[106.851178,-6.405663],[106.851455,-6.405907],[106.852154,-6.406656],[106.853331,-6.407912],[106.853638,-6.408259],[106.853859,-6.408436],[106.854221,-6.408523],[106.854563,-6.408519],[106.854962,-6.408303],[106.855311,-6.407987],[106.855547,-6.407835],[106.856168,-6.407867],[106.856715,-6.407733],[106.857296,-6.407775],[106.857955,-6.40807],[106.858676,-6.408569],[106.859217,-6.40894],[106.860025,-6.409537],[106.860669,-6.410021],[106.861259,-6.410367],[106.861462,-6.410441],[106.861818,-6.409272],[106.862065,-6.40751],[106.862172,-6.406403],[106.862046,-6.405765],[106.861691,-6.404643],[106.861565,-6.4031],[106.861465,-6.402066],[106.861493,-6.401735],[106.862138,-6.400699],[106.862829,-6.399636],[106.863345,-6.398895],[106.863917,-6.398468],[106.864549,-6.398166],[106.864999,-6.397742],[106.865112,-6.397185],[106.865044,-6.396491],[106.864906,-6.395406],[106.86476,-6.394221],[106.864808,-6.39365],[106.865,-6.393102],[106.865358,-6.392372],[106.865736,-6.391603],[106.866098,-6.390723],[106.866696,-6.389086],[106.867184,-6.387757],[106.867513,-6.386735],[106.867489,-6.385961],[106.86734,-6.385166],[106.867152,-6.384228],[106.867044,-6.383577],[106.866895,-6.382526],[106.866833,-6.381493],[106.86682,-6.381177],[106.867787,-6.381274],[106.869093,-6.381429],[106.870246,-6.381632],[106.871897,-6.38193],[106.873046,-6.382156],[106.874636,-6.382477],[106.876004,-6.382742],[106.87755,-6.383081],[106.87933,-6.383335],[106.881241,-6.383647],[106.883124,-6.384031],[106.884761,-6.384342],[106.88524,-6.384447],[106.885989,-6.382733]];
     const k2ExactCoords = [[106.823985,-6.392061],[106.82437,-6.392267],[106.825202,-6.39074],[106.825431,-6.390347],[106.82539,-6.390209],[106.825317,-6.390131],[106.825168,-6.390129],[106.82492,-6.390139],[106.824759,-6.390143],[106.82453,-6.390151],[106.824275,-6.390159],[106.8238,-6.390171],[106.823366,-6.390184],[106.822961,-6.390195],[106.822352,-6.390198],[106.822073,-6.390192],[106.821826,-6.39016],[106.821556,-6.390101],[106.821271,-6.390024],[106.820915,-6.389896],[106.820547,-6.389732],[106.820168,-6.389527],[106.819815,-6.389343],[106.819459,-6.389173],[106.819171,-6.389061],[106.819024,-6.389005],[106.818756,-6.388937],[106.818379,-6.388866],[106.818179,-6.388837],[106.817761,-6.388834],[106.817211,-6.388851],[106.816714,-6.388886],[106.8161,-6.388946],[106.81573,-6.388981],[106.815177,-6.388942],[106.814728,-6.388904],[106.814482,-6.388912],[106.814366,-6.388867],[106.814263,-6.38888],[106.814321,-6.389566],[106.81437,-6.390052],[106.814483,-6.39101],[106.814604,-6.391867],[106.814708,-6.392574],[106.814718,-6.392679],[106.814723,-6.392991],[106.81472,-6.393179],[106.814692,-6.393389],[106.814663,-6.393587],[106.814615,-6.393796],[106.814481,-6.394386],[106.814336,-6.395077],[106.81419,-6.395754],[106.814028,-6.39647],[106.813813,-6.397405],[106.813633,-6.398263],[106.813549,-6.398792],[106.813487,-6.399033],[106.813439,-6.399057],[106.813141,-6.399136],[106.813,-6.399126],[106.8123,-6.398928],[106.811586,-6.398719],[106.810974,-6.398542],[106.810428,-6.398365],[106.810017,-6.398246],[106.809655,-6.398139],[106.809198,-6.397962],[106.80861,-6.397708],[106.8083,-6.397586],[106.80785,-6.397499],[106.807186,-6.397403],[106.806473,-6.397297],[106.80602,-6.397151],[106.805713,-6.39699],[106.805218,-6.396701],[106.804854,-6.39648],[106.80447,-6.396283],[106.803668,-6.39592],[106.803227,-6.395727],[106.802988,-6.395599],[106.802756,-6.395233],[106.802612,-6.39482],[106.802516,-6.394693],[106.802336,-6.394661],[106.802117,-6.394638],[106.801896,-6.394617],[106.801643,-6.394599],[106.801395,-6.394598],[106.801209,-6.394626],[106.800876,-6.394705],[106.800624,-6.394774],[106.800182,-6.394906],[106.799952,-6.394952],[106.79958,-6.395],[106.799128,-6.394999],[106.798792,-6.394996],[106.798413,-6.394982],[106.798023,-6.394963],[106.797586,-6.394946],[106.797193,-6.394915],[106.796287,-6.394784],[106.795482,-6.394667],[106.795075,-6.39461],[106.793809,-6.394498],[106.792289,-6.394315],[106.791433,-6.394238],[106.790977,-6.394224],[106.790126,-6.394201],[106.789629,-6.394201],[106.789268,-6.394199],[106.788995,-6.394187],[106.788634,-6.393988],[106.788372,-6.393886],[106.788091,-6.393912],[106.787685,-6.39401],[106.787324,-6.394119],[106.787008,-6.394222],[106.786482,-6.39441],[106.785423,-6.394795],[106.784598,-6.395083],[106.784148,-6.395207],[106.78346,-6.395368],[106.782678,-6.395547],[106.781693,-6.395728],[106.780782,-6.395795],[106.780401,-6.39582],[106.779846,-6.395856],[106.7789,-6.395951],[106.777669,-6.396024],[106.776418,-6.396068],[106.775566,-6.396092],[106.774742,-6.395637],[106.774184,-6.39533],[106.773458,-6.394961],[106.773069,-6.394744],[106.772938,-6.394711],[106.772804,-6.394708],[106.772734,-6.394801],[106.772705,-6.394969],[106.772626,-6.395385],[106.772312,-6.395881],[106.771918,-6.396409],[106.771799,-6.39666],[106.771765,-6.39687],[106.771743,-6.397174],[106.771751,-6.397982],[106.77174,-6.398968],[106.771749,-6.399496],[106.771712,-6.400248],[106.771636,-6.40097],[106.771564,-6.401245],[106.771339,-6.401794],[106.770942,-6.402654],[106.770905,-6.402763],[106.770772,-6.403032],[106.770686,-6.403133],[106.770555,-6.403253],[106.770418,-6.403328],[106.770274,-6.403409],[106.769948,-6.403486],[106.769696,-6.403507],[106.76925,-6.403441],[106.768372,-6.403351],[106.767945,-6.403336],[106.767621,-6.40332],[106.767413,-6.403384],[106.767155,-6.403496],[106.766996,-6.403548],[106.766667,-6.403548],[106.766445,-6.403524],[106.766253,-6.40353],[106.766003,-6.403633],[106.765792,-6.40377],[106.765541,-6.403976],[106.764988,-6.404428],[106.764415,-6.404776],[106.763946,-6.405014],[106.763435,-6.405176],[106.762901,-6.405288],[106.762311,-6.405349],[106.762031,-6.405415],[106.761379,-6.40564],[106.760646,-6.405889],[106.760282,-6.405914],[106.76002,-6.405868],[106.759652,-6.405734],[106.759373,-6.405626],[106.759077,-6.405516],[106.758789,-6.405454],[106.758496,-6.405462],[106.758125,-6.405645],[106.757772,-6.405734],[106.757492,-6.40576],[106.757319,-6.405843],[106.756979,-6.40623],[106.756652,-6.406635],[106.756266,-6.407153],[106.75613,-6.407312],[106.756047,-6.407424],[106.755842,-6.407511],[106.755607,-6.407598],[106.755236,-6.407634],[106.754699,-6.407604],[106.754159,-6.407556],[106.752999,-6.407251],[106.75199,-6.406952],[106.750502,-6.406483],[106.749618,-6.406192],[106.748498,-6.405833],[106.747404,-6.405647],[106.746721,-6.405606],[106.745065,-6.405381],[106.744205,-6.405253],[106.742986,-6.404972],[106.742184,-6.404726],[106.741738,-6.404612],[106.741661,-6.404585],[106.741769,-6.40378],[106.741871,-6.40321],[106.741983,-6.402612],[106.74205,-6.40243],[106.742136,-6.401966],[106.742393,-6.400679],[106.742643,-6.399163],[106.742939,-6.397485],[106.7432,-6.39581],[106.743405,-6.394386],[106.743628,-6.392913],[106.744049,-6.39169],[106.744652,-6.390084],[106.745766,-6.387874],[106.745935,-6.387366],[106.746111,-6.386644],[106.746187,-6.386161],[106.746312,-6.384821],[106.746376,-6.383946],[106.746445,-6.383076],[106.74651,-6.382362],[106.746547,-6.381751],[106.746569,-6.381297],[106.746498,-6.38068],[106.746327,-6.379965],[106.746234,-6.37952],[106.746111,-6.379081],[106.746053,-6.378844],[106.745301,-6.378956],[106.74474,-6.378988],[106.744196,-6.378978],[106.743908,-6.378894],[106.743688,-6.378855],[106.743364,-6.378867],[106.743343,-6.378758],[106.743599,-6.378747],[106.743791,-6.378758],[106.744002,-6.378814],[106.744201,-6.378863],[106.744504,-6.378873],[106.745038,-6.378849],[106.745501,-6.378831]];
 
-    // ==========================================
-    // INTEGRASI CHART.JS: Grafik Beban & Jam Sibuk
-    // ==========================================
     let trafficChart = null;
 
     function initTrafficChart() {
@@ -512,11 +540,7 @@
           responsive: true,
           plugins: {
             legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (c) => ` Beban: ${c.raw}%`
-              }
-            }
+            tooltip: { callbacks: { label: (c) => ` Beban: ${c.raw}%` } }
           },
           scales: {
             y: {
@@ -558,16 +582,16 @@
       const badge = p.status === 'Online'
         ? '<span style="color:#10b981;font-weight:700;">● ONLINE</span>'
         : '<span style="color:#ef4444;font-weight:700;">● OFFLINE</span>';
-      const hasStream = p.stream && p.stream.length > 0;
+      const hasStream = p.status === 'Online' && p.stream && p.stream.length > 0;
       const videoHtml = hasStream
-        ? `<video id="cctvHlsVideo" class="cctv-video" controls autoplay muted playsinline></video>`
+        ? `<video id="cctvHlsVideo" class="cctv-video" controls autoplay muted playsinline></video><div id="cctvMsg" class="cctv-status-msg">Menghubungkan ke stream HLS...</div>`
         : '';
 
       const popup = new maplibregl.Popup({ maxWidth: '280px' })
         .setLngLat(coords)
         .setHTML(
           `<b>📹 ${p.nama}</b><br/>Status: ${badge}<br/>` +
-          `<span style="font-size:10px;color:#64748b;">[${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}]</span>` +
+          `<span style="font-size:10px;color:#64748b;">IP: ${p.ip} • [${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}]</span>` +
           videoHtml +
           `<a href="https://dishub.depok.go.id/cctv" target="_blank" style="display:inline-block;margin-top:6px;padding:4px 8px;background:#0284c7;color:#fff;text-decoration:none;border-radius:4px;font-size:10px;">Buka Live di Dishub ↗</a>`
         )
@@ -578,17 +602,150 @@
       if (hasStream) {
         setTimeout(() => {
           const video = document.getElementById('cctvHlsVideo');
+          const msg = document.getElementById('cctvMsg');
           if (!video) return;
+
+          fetch(`${CCTV_START_URL}?ip=${encodeURIComponent(p.ip)}`, { method: 'GET', mode: 'no-cors' }).catch(() => {});
+
           if (typeof Hls !== 'undefined' && Hls.isSupported()) {
-            activeHls = new Hls();
+            activeHls = new Hls({ enableWorker: true, lowLatencyMode: true });
             activeHls.loadSource(p.stream);
             activeHls.attachMedia(video);
-            activeHls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+            activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
+              if (msg) msg.style.display = 'none';
+              video.play().catch(() => {});
+            });
+            activeHls.on(Hls.Events.ERROR, (event, data) => {
+              if (data.fatal && msg) {
+                msg.innerText = 'Stream terkunci CORS / belum aktif. Klik "Buka Live di Dishub ↗".';
+              }
+            });
           } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
             video.src = p.stream;
             video.play().catch(() => {});
           }
-        }, 60);
+        }, 80);
+      }
+    }
+
+    // ==========================================
+    // INTEGRASI OSMTOGEOJSON + OVERPASS API
+    // ==========================================
+    async function fetchOverpassGeoJSON(query) {
+      const url = `${OVERPASS_URL}?data=${encodeURIComponent(query)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Overpass HTTP ' + res.status);
+      const osmData = await res.json();
+      return osmtogeojson(osmData);
+    }
+
+    async function toggleOsmLayer(type, checked) {
+      const layerMap = {
+        signals: { id: 'osm-signals-layer', src: 'osm-signals-src', countId: 'osmSignalsCount', label: 'APILL / Traffic Signals', color: '#facc15', stroke: '#090d16', radius: 5.5,
+          query: `[out:json][timeout:25];node["highway"="traffic_signals"](${DEPOK_BBOX});out body;` },
+        stops:   { id: 'osm-stops-layer', src: 'osm-stops-src', countId: 'osmStopsCount', label: 'Halte Bus', color: '#06b6d4', stroke: '#ffffff', radius: 5,
+          query: `[out:json][timeout:25];node["highway"="bus_stop"](${DEPOK_BBOX});out body;` },
+        schools: { id: 'osm-schools-layer', src: 'osm-schools-src', countId: 'osmSchoolsCount', label: 'Sekolah', color: '#ec4899', stroke: '#ffffff', radius: 4.5,
+          query: `[out:json][timeout:25];(node["amenity"="school"](${DEPOK_BBOX});way["amenity"="school"](${DEPOK_BBOX}););out center;` }
+      };
+
+      const cfg = layerMap[type];
+      if (!cfg) return;
+
+      if (!checked) {
+        toggleLayer(cfg.id, false);
+        return;
+      }
+
+      if (osmLoaded[type]) {
+        toggleLayer(cfg.id, true);
+        return;
+      }
+
+      const statusEl = document.getElementById('osmStatus');
+      statusEl.innerText = `⏳ Menarik data ${cfg.label} dari Overpass API...`;
+      try {
+        const geojson = await fetchOverpassGeoJSON(cfg.query);
+        // Konversi Polygon/Way sekolah ke Point center agar rapi sebagai titik marker
+        if (type === 'schools') {
+          geojson.features = geojson.features.map((f) => {
+            if (f.geometry.type === 'Point') return f;
+            const coords = f.geometry.type === 'Polygon'
+              ? f.geometry.coordinates[0][0]
+              : (f.geometry.coordinates[0] || [106.8186, -6.398]);
+            return { ...f, geometry: { type: 'Point', coordinates: coords } };
+          });
+        }
+
+        if (!map.getSource(cfg.src)) {
+          map.addSource(cfg.src, { type: 'geojson', data: geojson });
+          map.addLayer({
+            id: cfg.id,
+            type: 'circle',
+            source: cfg.src,
+            paint: {
+              'circle-radius': cfg.radius,
+              'circle-color': cfg.color,
+              'circle-stroke-width': 1.5,
+              'circle-stroke-color': cfg.stroke
+            }
+          });
+        } else {
+          map.getSource(cfg.src).setData(geojson);
+          toggleLayer(cfg.id, true);
+        }
+
+        osmLoaded[type] = true;
+        document.getElementById(cfg.countId).innerText = geojson.features.length;
+        statusEl.innerText = `✅ ${geojson.features.length} titik ${cfg.label} berhasil dimuat dari OSM.`;
+      } catch (err) {
+        console.warn('Overpass error:', err);
+        statusEl.innerText = `⚠️ Gagal memuat ${cfg.label} (Overpass sibuk / timeout).`;
+      }
+    }
+
+    async function refreshOsmRoads() {
+      const btn = document.getElementById('btnOsmRefresh');
+      const statusEl = document.getElementById('osmStatus');
+      btn.disabled = true;
+      btn.innerText = '⏳ Menarik ruas jalan Depok...';
+      statusEl.innerText = 'Mengunduh ruas trunk/primary/secondary dari Overpass API...';
+
+      const query = `
+        [out:json][timeout:45];
+        way["highway"~"^(trunk|primary|secondary)$"](${DEPOK_BBOX});
+        out body;
+        >;
+        out skel qt;
+      `;
+
+      try {
+        const geojson = await fetchOverpassGeoJSON(query);
+        const lineFeatures = geojson.features
+          .filter((f) => f.geometry && f.geometry.type === 'LineString')
+          .map((f) => ({
+            ...f,
+            properties: {
+              name: f.properties?.name || 'Ruas Tanpa Nama',
+              highway: f.properties?.highway || 'secondary'
+            }
+          }));
+
+        rawGeoJSON = { type: 'FeatureCollection', features: lineFeatures };
+        document.getElementById('roadCount').innerText = `${lineFeatures.length} ruas arteri Depok (Live OSM)`;
+        const chkHeat = document.getElementById('chkHeatmap');
+        if (chkHeat && !chkHeat.checked) {
+          chkHeat.checked = true;
+          toggleLayer('road-network-layer', true);
+        }
+        recomputeTraffic();
+        statusEl.innerText = `✅ Jalan berhasil di-refresh live: ${lineFeatures.length} ruas.`;
+      } catch (err) {
+        console.warn('OSM road refresh error:', err);
+        statusEl.innerText = '⚠️ Gagal refresh jalan dari Overpass (server sibuk / timeout).';
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '🔄 Refresh Jalan Arteri dari OSM';
       }
     }
 
@@ -614,10 +771,12 @@
       if (matchCCTV) {
         const lng = parseFloat(matchCCTV.lng);
         const lat = parseFloat(matchCCTV.lat);
+        const streamId = matchCCTV.ip.replaceAll('.', '');
         map.flyTo({ center: [lng, lat], zoom: 16.2, pitch: 55, duration: 1200 });
         openCCTVPopup([lng, lat], {
+          ip: matchCCTV.ip,
           nama: matchCCTV.nama,
-          stream: matchCCTV.stream || '',
+          stream: matchCCTV.stream || `${CCTV_STREAM_BASE}${streamId}.m3u8`,
           status: matchCCTV.on === 1 ? 'Online' : 'Offline'
         });
         return;
@@ -1200,6 +1359,18 @@
             .setHTML(`<b>${p.nama}</b><br/>${p.zona} • ${p.unit}<br/>Personel: <b>${p.petugas > 0 ? p.petugas + ' orang' : 'Sesuai plot zona'}</b><br/><span style="font-size:10px;color:#64748b;">[${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}]</span><br/><button onclick="deleteGatur('${p.id}')" style="margin-top:6px;padding:3px 8px;background:#ef4444;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;">🗑 Hapus Titik</button>`)
             .addTo(map);
           return;
+        }
+        const osmLayers = ['osm-signals-layer', 'osm-stops-layer', 'osm-schools-layer'].filter((id) => map.getLayer(id));
+        if (osmLayers.length > 0) {
+          const osmHits = map.queryRenderedFeatures(e.point, { layers: osmLayers });
+          if (osmHits.length > 0) {
+            const p = osmHits[0].properties || {};
+            const label = p.name || (p.highway === 'traffic_signals' ? 'Lampu Lalu Lintas (APILL)' : p.highway === 'bus_stop' ? 'Halte Bus' : 'Sekolah');
+            new maplibregl.Popup().setLngLat(osmHits[0].geometry.coordinates)
+              .setHTML(`<b>🗺️ ${label}</b><br/><span style="font-size:10px;color:#64748b;">Sumber: OpenStreetMap Live</span>`)
+              .addTo(map);
+            return;
+          }
         }
         const features = map.queryRenderedFeatures(e.point, { layers: ['road-network-layer'] });
         if (features.length > 0) {
