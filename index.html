@@ -953,11 +953,6 @@
       weight: c.on === 1 ? 8 : 4
     }));
 
-    const deckOverlay = new deck.MapboxOverlay({
-      interleaved: false,
-      layers: []
-    });
-
     map.on('load', async () => {
       const style = map.getStyle();
       const labelLayerId = style.layers.find((l) => l.type === 'symbol' && l.layout && l.layout['text-field'])?.id;
@@ -1051,60 +1046,72 @@
         }
       });
 
-      // Tambahkan deck.gl Overlay & Jalankan Animasi TripsLayer + HeatmapLayer
-      map.addControl(deckOverlay);
-      let deckTime = 0;
-      const maxDeckTime = Math.max(k1ExactCoords.length * 2, k2ExactCoords.length * 1.3);
-      function animateDeck() {
-        deckTime = (deckTime + 0.8) % maxDeckTime;
-        const activeLayers = [];
-        const showTrips = document.getElementById('chkDeckTrips').checked;
-        const showHeat = document.getElementById('chkDeckHeat').checked;
-        const timeBoost = currentTimeSlot === 'sore' ? 2.2 : currentTimeSlot === 'pagi' ? 1.8 : currentTimeSlot === 'malam' ? 0.6 : 1.2;
-
-        if (showHeat) {
-          activeLayers.push(
-            new deck.HeatmapLayer({
-              id: 'deck-traffic-heatmap',
-              data: deckHeatmapData,
-              getPosition: d => d.coordinates,
-              getWeight: d => d.weight,
-              radiusPixels: 45,
-              intensity: timeBoost,
-              threshold: 0.08
-            })
-          );
-        }
-
-        if (showTrips) {
-          activeLayers.push(
-            new deck.TripsLayer({
-              id: 'deck-biskita-trips',
-              data: deckTripsData,
-              getPath: d => d.path,
-              getTimestamps: d => d.timestamps,
-              getColor: d => d.color,
-              opacity: 0.95,
-              widthMinPixels: 6,
-              rounded: true,
-              trailLength: 45,
-              currentTime: deckTime
-            })
-          );
-        }
-
-        deckOverlay.setProps({ layers: activeLayers });
-        requestAnimationFrame(animateDeck);
-      }
-      animateDeck();
-
+      // Muat data GeoJSON lebih dulu agar simulasi jam sibuk & Chart.js selalu jalan
       try {
         const res = await fetch('data/depok_arterial.geojson');
         rawGeoJSON = await res.json();
         document.getElementById('roadCount').innerText = `${rawGeoJSON.features.length} ruas arteri & kolektor Depok aktif`;
         recomputeTraffic();
       } catch (err) {
-        document.getElementById('roadCount').innerText = 'Gagal muat GeoJSON — jalankan lewat localhost:8000';
+        document.getElementById('roadCount').innerText = 'Gagal muat GeoJSON — pastikan data/depok_arterial.geojson ada';
+      }
+
+      // Tambahkan deck.gl MapLibreOverlay secara aman
+      try {
+        if (typeof deck !== 'undefined' && deck.MapLibreOverlay) {
+          const deckOverlay = new deck.MapLibreOverlay({
+            interleaved: false,
+            layers: []
+          });
+          map.addControl(deckOverlay);
+
+          let deckTime = 0;
+          const maxDeckTime = Math.max(k1ExactCoords.length * 2, k2ExactCoords.length * 1.3);
+          function animateDeck() {
+            deckTime = (deckTime + 0.8) % maxDeckTime;
+            const activeLayers = [];
+            const showTrips = document.getElementById('chkDeckTrips').checked;
+            const showHeat = document.getElementById('chkDeckHeat').checked;
+            const timeBoost = currentTimeSlot === 'sore' ? 2.2 : currentTimeSlot === 'pagi' ? 1.8 : currentTimeSlot === 'malam' ? 0.6 : 1.2;
+
+            if (showHeat) {
+              activeLayers.push(
+                new deck.HeatmapLayer({
+                  id: 'deck-traffic-heatmap',
+                  data: deckHeatmapData,
+                  getPosition: d => d.coordinates,
+                  getWeight: d => d.weight,
+                  radiusPixels: 45,
+                  intensity: timeBoost,
+                  threshold: 0.08
+                })
+              );
+            }
+
+            if (showTrips) {
+              activeLayers.push(
+                new deck.TripsLayer({
+                  id: 'deck-biskita-trips',
+                  data: deckTripsData,
+                  getPath: d => d.path,
+                  getTimestamps: d => d.timestamps,
+                  getColor: d => d.color,
+                  opacity: 0.95,
+                  widthMinPixels: 6,
+                  rounded: true,
+                  trailLength: 45,
+                  currentTime: deckTime
+                })
+              );
+            }
+
+            deckOverlay.setProps({ layers: activeLayers });
+            requestAnimationFrame(animateDeck);
+          }
+          animateDeck();
+        }
+      } catch (err) {
+        console.warn('deck.gl tidak aktif:', err);
       }
 
       map.on('click', (e) => {
