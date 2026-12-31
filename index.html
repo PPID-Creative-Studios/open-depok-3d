@@ -8,6 +8,7 @@
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body, html { width: 100%; height: 100%; overflow: hidden; background: #090d16; }
@@ -166,6 +167,7 @@
     .controls-row { display: flex; gap: 6px; margin-top: 10px; }
     .controls-row button { flex: 1; }
     .hint { font-size: 10px; color: #94a3b8; margin-top: 6px; line-height: 1.4; }
+    .cctv-video { width: 240px; height: 135px; background: #000; border-radius: 6px; margin-top: 6px; display: block; }
   </style>
 </head>
 <body>
@@ -351,6 +353,7 @@
     let draftCoords = [];
     let scenarios = [];
     let currentTimeSlot = 'siang';
+    let activeHls = null;
 
     const TIME_SLOTS = {
       pagi:  { label: '06.00–09.00', shift: 'Shift Pagi (P)', delta: 16, secondaryDelta: 10 },
@@ -368,6 +371,7 @@
 
     let gaturGeoJSON = { type: 'FeatureCollection', features: [] };
 
+    // Tambahkan properti stream: "https://.../index.m3u8" bila link publik tersedia
     const rawCCTV = [
       { ip: "20.22.80.2", nama: "PASAR PUCUNG 1", lat: -6.4458071, lng: 106.8284587, on: 1 },
       { ip: "20.22.80.5", nama: "SP Sektor Melati 2", lat: -6.44498, lng: 106.8295961, on: 1 },
@@ -444,6 +448,7 @@
         properties: {
           ip: c.ip,
           nama: c.nama,
+          stream: c.stream || '',
           status: c.on === 1 ? 'Online' : 'Offline',
           color: c.on === 1 ? '#10b981' : '#ef4444'
         },
@@ -541,6 +546,52 @@
 
     initTrafficChart();
 
+    function stopActiveHls() {
+      if (activeHls) {
+        try { activeHls.destroy(); } catch (e) {}
+        activeHls = null;
+      }
+    }
+
+    function openCCTVPopup(coords, p) {
+      stopActiveHls();
+      const badge = p.status === 'Online'
+        ? '<span style="color:#10b981;font-weight:700;">● ONLINE</span>'
+        : '<span style="color:#ef4444;font-weight:700;">● OFFLINE</span>';
+      const hasStream = p.stream && p.stream.length > 0;
+      const videoHtml = hasStream
+        ? `<video id="cctvHlsVideo" class="cctv-video" controls autoplay muted playsinline></video>`
+        : '';
+
+      const popup = new maplibregl.Popup({ maxWidth: '280px' })
+        .setLngLat(coords)
+        .setHTML(
+          `<b>📹 ${p.nama}</b><br/>Status: ${badge}<br/>` +
+          `<span style="font-size:10px;color:#64748b;">[${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}]</span>` +
+          videoHtml +
+          `<a href="https://dishub.depok.go.id/cctv" target="_blank" style="display:inline-block;margin-top:6px;padding:4px 8px;background:#0284c7;color:#fff;text-decoration:none;border-radius:4px;font-size:10px;">Buka Live di Dishub ↗</a>`
+        )
+        .addTo(map);
+
+      popup.on('close', stopActiveHls);
+
+      if (hasStream) {
+        setTimeout(() => {
+          const video = document.getElementById('cctvHlsVideo');
+          if (!video) return;
+          if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+            activeHls = new Hls();
+            activeHls.loadSource(p.stream);
+            activeHls.attachMedia(video);
+            activeHls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+          } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            video.src = p.stream;
+            video.play().catch(() => {});
+          }
+        }, 60);
+      }
+    }
+
     function flyToPoint(lng, lat, label, statusText) {
       map.flyTo({ center: [lng, lat], zoom: 16.2, pitch: 55, duration: 1200 });
       new maplibregl.Popup({ offset: 14 })
@@ -561,10 +612,14 @@
       if (!q) return;
       const matchCCTV = rawCCTV.find((c) => c.nama.toLowerCase().includes(q));
       if (matchCCTV) {
-        const badge = matchCCTV.on === 1
-          ? '<span style="color:#10b981;font-weight:700;">● ONLINE</span>'
-          : '<span style="color:#ef4444;font-weight:700;">● OFFLINE</span>';
-        flyToPoint(parseFloat(matchCCTV.lng), parseFloat(matchCCTV.lat), `CCTV ${matchCCTV.nama}`, `Status: ${badge}`);
+        const lng = parseFloat(matchCCTV.lng);
+        const lat = parseFloat(matchCCTV.lat);
+        map.flyTo({ center: [lng, lat], zoom: 16.2, pitch: 55, duration: 1200 });
+        openCCTVPopup([lng, lat], {
+          nama: matchCCTV.nama,
+          stream: matchCCTV.stream || '',
+          status: matchCCTV.on === 1 ? 'Online' : 'Offline'
+        });
         return;
       }
       const matchGatur = gaturGeoJSON.features.find((f) => f.properties.nama.toLowerCase().includes(q));
@@ -930,9 +985,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // ====================================================
-    // DATA DECK.GL (Memakai Koordinat Asli K1, K2 & CCTV)
-    // ====================================================
     const deckTripsData = [
       {
         name: 'K1',
@@ -1046,7 +1098,6 @@
         }
       });
 
-      // Muat data GeoJSON lebih dulu agar simulasi jam sibuk & Chart.js selalu jalan
       try {
         const res = await fetch('data/depok_arterial.geojson');
         rawGeoJSON = await res.json();
@@ -1056,7 +1107,6 @@
         document.getElementById('roadCount').innerText = 'Gagal muat GeoJSON — pastikan data/depok_arterial.geojson ada';
       }
 
-      // Tambahkan deck.gl MapLibreOverlay secara aman
       try {
         if (typeof deck !== 'undefined' && deck.MapLibreOverlay) {
           const deckOverlay = new deck.MapLibreOverlay({
@@ -1139,14 +1189,7 @@
         }
         const cctvHits = map.queryRenderedFeatures(e.point, { layers: ['cctv-layer'] });
         if (cctvHits.length > 0) {
-          const p = cctvHits[0].properties;
-          const coords = cctvHits[0].geometry.coordinates;
-          const badge = p.status === 'Online'
-            ? '<span style="color:#10b981;font-weight:700;">● ONLINE</span>'
-            : '<span style="color:#ef4444;font-weight:700;">● OFFLINE</span>';
-          new maplibregl.Popup().setLngLat(coords)
-            .setHTML(`<b>📹 ${p.nama}</b><br/>Status: ${badge}<br/><span style="font-size:10px;color:#64748b;">[${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}]</span><br/><a href="https://dishub.depok.go.id/cctv" target="_blank" style="display:inline-block;margin-top:6px;padding:3px 8px;background:#0284c7;color:#fff;text-decoration:none;border-radius:4px;font-size:10px;">Buka Live di Dishub ↗</a>`)
-            .addTo(map);
+          openCCTVPopup(cctvHits[0].geometry.coordinates, cctvHits[0].properties);
           return;
         }
         const gaturHits = map.queryRenderedFeatures(e.point, { layers: ['gatur-layer'] });
