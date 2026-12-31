@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Open Depok 3D — Free-Draw Traffic Sandbox</title>
+  <title>Open Depok 3D — Traffic Intelligence Sandbox</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
@@ -21,19 +21,96 @@
       top: 16px;
       left: 16px;
       z-index: 10;
-      background: rgba(9, 13, 22, 0.93);
+      background: rgba(9, 13, 22, 0.94);
       backdrop-filter: blur(10px);
       color: #f8fafc;
       padding: 14px 16px;
       border-radius: 12px;
       border: 1px solid rgba(56, 189, 248, 0.25);
-      width: 330px;
+      width: 340px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.55);
       max-height: 92vh;
       overflow-y: auto;
     }
+    .panel-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .panel h1 { font-size: 16px; font-weight: 700; margin-bottom: 2px; color: #38bdf8; }
     .panel p { font-size: 11px; color: #94a3b8; margin-bottom: 8px; }
+
+    /* Mode Pimpinan vs Operator */
+    .mode-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: #0f172a;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      margin-bottom: 10px;
+    }
+    .mode-btn {
+      padding: 5px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .mode-btn.active { background: #0284c7; color: #fff; }
+    .panel.exec-mode .operator-only { display: none !important; }
+
+    /* Trust Badges & Insight Engine */
+    .trust-row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+    .badge {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      display: inline-block;
+    }
+    .badge-sim { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge-live { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .badge-est { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+
+    .insight-card {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.18), rgba(15, 23, 42, 0.92));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-left: 3px solid #38bdf8;
+      border-radius: 8px;
+      padding: 9px 10px;
+      margin-bottom: 10px;
+    }
+    .insight-title {
+      font-size: 9px;
+      font-weight: 800;
+      color: #38bdf8;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .insight-text { font-size: 11px; color: #e2e8f0; line-height: 1.45; }
+    .insight-meta { font-size: 9px; color: #94a3b8; margin-top: 5px; }
+
+    /* Mini Data Quality Card */
+    .quality-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 10px;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .quality-row { display: flex; justify-content: space-between; align-items: center; }
+    .quality-row b { color: #f8fafc; }
 
     .section-title {
       font-size: 10px;
@@ -51,9 +128,10 @@
       border-radius: 8px;
       padding: 8px 10px;
     }
-    .metric-label { font-size: 9px; color: #94a3b8; text-transform: uppercase; }
+    .metric-label { font-size: 9px; color: #94a3b8; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
     .metric-val { font-size: 16px; font-weight: 800; color: #38bdf8; margin-top: 2px; }
     .metric-val.warn { color: #f59e0b; }
+    .metric-val.orange { color: #f97316; }
     .metric-val.bad { color: #ef4444; }
     .metric-val.ok { color: #10b981; }
 
@@ -170,59 +248,87 @@
     .hint { font-size: 10px; color: #94a3b8; margin-top: 6px; line-height: 1.4; }
     .cctv-video { width: 240px; height: 135px; background: #000; border-radius: 6px; margin-top: 6px; display: block; }
     .cctv-status-msg { font-size: 10px; color: #f59e0b; margin-top: 4px; }
+
+    /* Kartu Detail Ruas (ala roads/[id]) */
+    .road-detail-card {
+      position: absolute;
+      right: 16px;
+      bottom: 24px;
+      z-index: 15;
+      width: 310px;
+      background: rgba(9, 13, 22, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #f8fafc;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+      display: none;
+    }
+    .road-detail-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .road-detail-title { font-size: 13px; font-weight: 700; color: #38bdf8; }
+    .road-detail-close {
+      background: transparent; border: none; color: #94a3b8; font-size: 14px; cursor: pointer; padding: 0 4px;
+    }
+    .road-detail-close:hover { color: #fff; background: transparent; border: none; }
+    .road-detail-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+    .rd-stat { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.16); border-radius: 6px; padding: 5px 6px; text-align: center; }
+    .rd-stat-label { font-size: 8px; color: #94a3b8; text-transform: uppercase; }
+    .rd-stat-val { font-size: 12px; font-weight: 800; color: #f8fafc; margin-top: 1px; }
   </style>
 </head>
 <body>
   <div id="map"></div>
 
-  <div class="panel">
-    <h1>Open Depok 3D</h1>
-    <p id="roadCount">Memuat 662 ruas arteri Depok...</p>
-
-    <div class="section-title" style="margin-top:4px;">Search & Quick Fly-To</div>
-    <div class="fly-row">
-      <input id="quickSearch" list="flyDatalist" type="text" placeholder="Cari simpang / CCTV Depok..." style="margin-bottom:0;" onkeydown="if(event.key==='Enter') flyFromSearch()" />
-      <button class="fly-btn" onclick="flyFromSearch()">🚀 Go</button>
+  <div id="mainPanel" class="panel">
+    <div class="panel-header">
+      <div>
+        <h1>Open Depok 3D</h1>
+        <p id="roadCount" style="margin-bottom:4px;">Memuat ruas arteri Depok...</p>
+      </div>
     </div>
-    <datalist id="flyDatalist"></datalist>
-    <div class="fly-row">
-      <select id="quickSelect" onchange="flyFromSelect(this.value)">
-        <option value="">-- Loncat Cepat ke Titik Krusial --</option>
-        <option value="106.823068,-6.394352|Balai Kota Depok">🏛️ Balai Kota Depok</option>
-        <option value="106.833061,-6.372302|Simpang Margonda – Juanda">🚦 Simpang Margo / Juanda</option>
-        <option value="106.825054,-6.391706|JPO Ramayana / Terminal">🚌 JPO Ramayana / Terminal</option>
-        <option value="106.818343,-6.399730|Terowongan Dewi Sartika">🚇 Terowongan Dewi Sartika</option>
-        <option value="106.816814,-6.410267|Simpang GDC">📍 Simpang GDC</option>
-        <option value="106.772802,-6.394687|Simpang Parung Bingung">🔄 Simpang Parung Bingung</option>
-        <option value="106.838482,-6.403959|Simpang KSU Tole Iskandar">🚦 Simpang KSU Tole Iskandar</option>
-        <option value="106.861454,-6.410334|Simpang Jatijajar">🚌 Simpang Jatijajar</option>
-        <option value="106.845941,-6.354889|Simpang Akses UI">🚦 Simpang Akses UI</option>
-        <option value="106.794940,-6.394616|Simpang Kodim / Sawangan">📍 Simpang Kodim</option>
-      </select>
+
+    <div class="trust-row">
+      <span class="badge badge-sim">DATA SIMULASI</span>
+      <span class="badge badge-live">TOMTOM LIVE</span>
+      <span class="badge badge-est">AUTO-SAVE AKTIF</span>
+    </div>
+
+    <div class="mode-toggle">
+      <button id="btnModeExec" class="mode-btn" onclick="setViewMode('exec')">👔 Mode Pimpinan</button>
+      <button id="btnModeOp" class="mode-btn active" onclick="setViewMode('op')">🛠️ Mode Operator</button>
+    </div>
+
+    <div class="insight-card">
+      <div class="insight-title">
+        <span>💡 Ringkasan Eksekutif</span>
+        <span id="confidenceBadge" class="badge badge-est" style="font-size:8px;">Keyakinan: Sedang</span>
+      </div>
+      <div id="insightText" class="insight-text">
+        Memuat analisis kondisi lalu lintas Kota Depok...
+      </div>
+      <div id="insightMeta" class="insight-meta">
+        Sumber: Model Simulasi Arteri + OSM + TomTom Live Flow
+      </div>
     </div>
 
     <div class="metrics">
       <div class="metric-card">
-        <div class="metric-label">Skenario Aktif</div>
-        <div id="metricPolicies" class="metric-val">0</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">Ruas Kritis</div>
-        <div id="metricCritical" class="metric-val ok">0</div>
+        <div class="metric-label">Status Kota</div>
+        <div id="metricStatus" class="metric-val ok">Lancar</div>
       </div>
       <div class="metric-card">
         <div class="metric-label">Rata-rata Beban</div>
         <div id="metricLoad" class="metric-val">0%</div>
       </div>
       <div class="metric-card">
-        <div class="metric-label">Status Kota</div>
-        <div id="metricStatus" class="metric-val ok">Lancar</div>
+        <div class="metric-label">Ruas Ekstrem</div>
+        <div id="metricCritical" class="metric-val ok">0</div>
       </div>
-    </div>
-
-    <div class="section-title">Grafik Statistik Real-Time</div>
-    <div class="chart-box">
-      <canvas id="trafficChart" height="130"></canvas>
+      <div class="metric-card">
+        <div class="metric-label">Terdampak Spill</div>
+        <div id="metricSpill" class="metric-val">0</div>
+      </div>
     </div>
 
     <div class="section-title">Simulasi Jam Sibuk</div>
@@ -236,131 +342,210 @@
       Jam <b>12.00–14.00</b> • Shift Aktif: <b>Pagi (P) / Siang (S)</b>
     </div>
 
-    <div class="section-title">Buat Skenario Baru (Free-Draw)</div>
-    <select id="policyType">
-      <option value="ssa">🔄 Penerapan SSA (Satu Arah)</option>
-      <option value="widen">↔️ Pelebaran Jalan</option>
-      <option value="underpass">🚇 Pembangunan Underpass / Flyover</option>
-      <option value="close">⛔ Penutupan Jalan / U-Turn</option>
-    </select>
-    <input id="policyName" type="text" placeholder="Nama skenario (opsional, mis: SSA Margonda)" />
+    <div class="operator-only">
+      <div class="section-title">Indikator Kualitas Data</div>
+      <div id="qualityCard" class="quality-card">
+        <div class="quality-row"><span>CCTV Online / Offline</span><b id="qCctv">-</b></div>
+        <div class="quality-row"><span>Ruas Arteri Dimuat</span><b id="qRoads">0 ruas</b></div>
+        <div class="quality-row"><span>Penyimpanan Lokal</span><b id="qStorage">Aktif (Auto-Save)</b></div>
+        <div class="quality-row"><span>Update Data Terakhir</span><b id="qTimestamp">-</b></div>
+      </div>
 
-    <div class="btn-grid">
-      <button id="btnDraw" class="full" onclick="toggleDraw()">✏️ Mulai Gambar Titik di Peta</button>
-      <button id="btnSave" class="success" style="display:none;" onclick="saveScenario()">✅ Selesai & Simpan</button>
-      <button id="btnCancel" class="danger" style="display:none;" onclick="cancelDraw()">✖ Batal</button>
-    </div>
-    <div class="hint" id="drawHint">
-      Klik <b>Mulai Gambar</b> lalu klik titik-titik koordinat di jalan mana pun di Depok.
-    </div>
-
-    <div class="section-title">Daftar Skenario Tersimpan</div>
-    <div id="scenarioList" class="scenario-list">
-      <div class="hint" style="margin:0;">Belum ada skenario. Mulai gambar di atas!</div>
-    </div>
-    <div class="btn-grid" style="margin-top:6px;">
-      <button onclick="exportScenarios()">💾 Export Skenario</button>
-      <button onclick="document.getElementById('importFile').click()">📂 Import Skenario</button>
-      <input id="importFile" type="file" accept=".json" style="display:none;" onchange="importScenarios(event)" />
-    </div>
-
-    <div class="section-title">Tambah Titik Gatur Presisi</div>
-    <select id="gaturZona">
-      <option value="Zona 1|#38bdf8">Zona 1 (Biru Muda)</option>
-      <option value="Zona 2|#a855f7">Zona 2 (Ungu)</option>
-      <option value="Zona 3|#f59e0b">Zona 3 (Oranye)</option>
-      <option value="Zona 4|#ec4899">Zona 4 (Pink)</option>
-      <option value="Zona 5|#ef4444">Zona 5 (Merah)</option>
-      <option value="Zona 6|#14b8a6">Zona 6 (Teal)</option>
-      <option value="Operasional|#22c55e">Operasional / Parkir (Hijau)</option>
-      <option value="Operasional|#facc15">Operasional / TRC (Kuning)</option>
-    </select>
-    <div class="row-2">
-      <input id="gaturNama" type="text" placeholder="Nama simpang / lokasi" />
-      <input id="gaturPetugas" type="number" min="0" placeholder="Personel" />
-    </div>
-    <div class="btn-grid">
-      <button id="btnAddGatur" class="full" onclick="toggleAddGatur()">📍 Klik Peta untuk Tambah Titik</button>
-      <button onclick="exportGatur()">💾 Export Titik JSON</button>
-      <button onclick="document.getElementById('importGaturFile').click()">📂 Import Titik JSON</button>
-      <input id="importGaturFile" type="file" accept=".json" style="display:none;" onchange="importGatur(event)" />
-    </div>
-    <div class="hint" id="gaturHint">
-      Zoom in ke simpang yang pas, klik tombol di atas, lalu klik titiknya di peta. Klik titik yang sudah ada untuk menghapusnya.
+      <div class="section-title">Search & Quick Fly-To</div>
+      <div class="fly-row">
+        <input id="quickSearch" list="flyDatalist" type="text" placeholder="Cari simpang / CCTV Depok..." style="margin-bottom:0;" onkeydown="if(event.key==='Enter') flyFromSearch()" />
+        <button class="fly-btn" onclick="flyFromSearch()">🚀 Go</button>
+      </div>
+      <datalist id="flyDatalist"></datalist>
+      <div class="fly-row">
+        <select id="quickSelect" onchange="flyFromSelect(this.value)">
+          <option value="">-- Loncat Cepat ke Titik Krusial --</option>
+          <option value="106.823068,-6.394352|Balai Kota Depok">🏛️ Balai Kota Depok</option>
+          <option value="106.833061,-6.372302|Simpang Margonda – Juanda">🚦 Simpang Margo / Juanda</option>
+          <option value="106.825054,-6.391706|JPO Ramayana / Terminal">🚌 JPO Ramayana / Terminal</option>
+          <option value="106.818343,-6.399730|Terowongan Dewi Sartika">🚇 Terowongan Dewi Sartika</option>
+          <option value="106.816814,-6.410267|Simpang GDC">📍 Simpang GDC</option>
+          <option value="106.772802,-6.394687|Simpang Parung Bingung">🔄 Simpang Parung Bingung</option>
+          <option value="106.838482,-6.403959|Simpang KSU Tole Iskandar">🚦 Simpang KSU Tole Iskandar</option>
+          <option value="106.861454,-6.410334|Simpang Jatijajar">🚌 Simpang Jatijajar</option>
+          <option value="106.845941,-6.354889|Simpang Akses UI">🚦 Simpang Akses UI</option>
+          <option value="106.794940,-6.394616|Simpang Kodim / Sawangan">📍 Simpang Kodim</option>
+        </select>
+      </div>
     </div>
 
-    <div class="section-title">Data OpenStreetMap Live (osmtogeojson)</div>
-    <div class="btn-grid">
-      <button id="btnOsmRefresh" class="full" onclick="refreshOsmRoads()">🔄 Refresh Jalan Arteri dari OSM</button>
-    </div>
-    <div id="osmStatus" class="hint" style="margin-top:4px;">
-      Tarik APILL, Halte, & Sekolah langsung dari Overpass API.
+    <div class="section-title">Grafik Beban Estimasi</div>
+    <div class="chart-box">
+      <canvas id="trafficChart" height="125"></canvas>
     </div>
 
-    <div class="section-title">Layer Peta</div>
-    <div class="layer-list">
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#facc15; border-radius:50%; width:10px; height:10px; border:1px solid #090d16;"></span> APILL / Traffic Signals (<span id="osmSignalsCount">0</span>)</span>
-        <input id="chkOsmSignals" type="checkbox" onchange="toggleOsmLayer('signals', this.checked)" />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#06b6d4; border-radius:50%; width:10px; height:10px; border:1px solid #fff;"></span> Halte Bus / BisKita (<span id="osmStopsCount">0</span>)</span>
-        <input id="chkOsmStops" type="checkbox" onchange="toggleOsmLayer('stops', this.checked)" />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#ec4899; border-radius:50%; width:10px; height:10px; border:1px solid #fff;"></span> Sekolah / Rawan Macet (<span id="osmSchoolsCount">0</span>)</span>
-        <input id="chkOsmSchools" type="checkbox" onchange="toggleOsmLayer('schools', this.checked)" />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:linear-gradient(90deg,#f59e0b,#10b981);"></span> Animasi BisKita (deck.gl Trips)</span>
-        <input id="chkDeckTrips" type="checkbox" checked />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:linear-gradient(90deg,#facc15,#ef4444);"></span> Heatmap Kepadatan (deck.gl)</span>
-        <input id="chkDeckHeat" type="checkbox" checked />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:linear-gradient(90deg,#10b981,#facc15,#ef4444);"></span> Live Traffic (TomTom)</span>
-        <input id="chkTomTom" type="checkbox" checked onchange="toggleLayer('tomtom-traffic-layer', this.checked)" />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#10b981; border-radius:50%; width:10px; height:10px; border:1.5px solid #fff;"></span> CCTV Dishub (66 Titik)</span>
-        <input id="chkCCTV" type="checkbox" checked onchange="toggleLayer('cctv-layer', this.checked)" />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#38bdf8; border-radius:50%; width:10px; height:10px;"></span> Titik Gatur Manual (<span id="gaturCount">0</span>)</span>
-        <input id="chkGatur" type="checkbox" checked onchange="toggleLayer('gatur-layer', this.checked)" />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#10b981;"></span> Heatmap Simulasi (Arteri)</span>
-        <input id="chkHeatmap" type="checkbox" onchange="toggleLayer('road-network-layer', this.checked)" />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#f59e0b;"></span> BisKita K1 (Terminal–LRT)</span>
-        <input type="checkbox" checked onchange="toggleLayer('k1-route', this.checked)" />
-      </label>
-      <label class="layer-item">
-        <span class="layer-left"><span class="line-icon" style="background:#10b981;"></span> BisKita K2 (Terminal–Bojongsari)</span>
-        <input type="checkbox" checked onchange="toggleLayer('k2-route', this.checked)" />
-      </label>
+    <div class="operator-only">
+      <div class="section-title">Buat Skenario Baru (Free-Draw)</div>
+      <select id="policyType">
+        <option value="ssa">🔄 Penerapan SSA (Satu Arah)</option>
+        <option value="widen">↔️ Pelebaran Jalan</option>
+        <option value="underpass">🚇 Pembangunan Underpass / Flyover</option>
+        <option value="close">⛔ Penutupan Jalan / U-Turn</option>
+      </select>
+      <input id="policyName" type="text" placeholder="Nama skenario (opsional, mis: Tutup Margonda)" />
+
+      <div class="btn-grid">
+        <button id="btnDraw" class="full" onclick="toggleDraw()">✏️ Mulai Gambar Titik di Peta</button>
+        <button id="btnSave" class="success" style="display:none;" onclick="saveScenario()">✅ Selesai & Simpan</button>
+        <button id="btnCancel" class="danger" style="display:none;" onclick="cancelDraw()">✖ Batal</button>
+      </div>
+      <div class="hint" id="drawHint">
+        Klik <b>Mulai Gambar</b> lalu klik titik-titik koordinat di jalan mana pun di Depok.
+      </div>
+
+      <div class="section-title">Daftar Skenario Tersimpan (<span id="metricPolicies">0</span> aktif)</div>
+      <div id="scenarioList" class="scenario-list">
+        <div class="hint" style="margin:0;">Belum ada skenario. Mulai gambar di atas!</div>
+      </div>
+      <div class="btn-grid" style="margin-top:6px;">
+        <button onclick="exportScenarios()">💾 Export JSON</button>
+        <button onclick="document.getElementById('importFile').click()">📂 Import JSON</button>
+        <input id="importFile" type="file" accept=".json" style="display:none;" onchange="importScenarios(event)" />
+      </div>
+
+      <div class="section-title">Tambah Titik Gatur Presisi</div>
+      <select id="gaturZona">
+        <option value="Zona 1|#38bdf8">Zona 1 (Biru Muda)</option>
+        <option value="Zona 2|#a855f7">Zona 2 (Ungu)</option>
+        <option value="Zona 3|#f59e0b">Zona 3 (Oranye)</option>
+        <option value="Zona 4|#ec4899">Zona 4 (Pink)</option>
+        <option value="Zona 5|#ef4444">Zona 5 (Merah)</option>
+        <option value="Zona 6|#14b8a6">Zona 6 (Teal)</option>
+        <option value="Operasional|#22c55e">Operasional / Parkir (Hijau)</option>
+        <option value="Operasional|#facc15">Operasional / TRC (Kuning)</option>
+      </select>
+      <div class="row-2">
+        <input id="gaturNama" type="text" placeholder="Nama simpang / lokasi" />
+        <input id="gaturPetugas" type="number" min="0" placeholder="Personel" />
+      </div>
+      <div class="btn-grid">
+        <button id="btnAddGatur" class="full" onclick="toggleAddGatur()">📍 Klik Peta untuk Tambah Titik</button>
+        <button onclick="exportGatur()">💾 Export JSON</button>
+        <button onclick="document.getElementById('importGaturFile').click()">📂 Import JSON</button>
+        <input id="importGaturFile" type="file" accept=".json" style="display:none;" onchange="importGatur(event)" />
+      </div>
+      <div class="hint" id="gaturHint">
+        Zoom in ke simpang yang pas, klik tombol di atas, lalu klik titiknya di peta. Klik titik yang sudah ada untuk menghapusnya.
+      </div>
+
+      <div class="section-title">Data OpenStreetMap Live (osmtogeojson)</div>
+      <div class="btn-grid">
+        <button id="btnOsmRefresh" class="full" onclick="refreshOsmRoads()">🔄 Refresh Jalan Arteri dari OSM</button>
+      </div>
+      <div id="osmStatus" class="hint" style="margin-top:4px;">
+        Tarik APILL, Halte, & Sekolah langsung dari Overpass API.
+      </div>
+
+      <div class="section-title">Layer Peta</div>
+      <div class="layer-list">
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:#facc15; border-radius:50%; width:10px; height:10px; border:1px solid #090d16;"></span> APILL / Traffic Signals (<span id="osmSignalsCount">0</span>)</span>
+          <input id="chkOsmSignals" type="checkbox" onchange="toggleOsmLayer('signals', this.checked)" />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:#06b6d4; border-radius:50%; width:10px; height:10px; border:1px solid #fff;"></span> Halte Bus / BisKita (<span id="osmStopsCount">0</span>)</span>
+          <input id="chkOsmStops" type="checkbox" onchange="toggleOsmLayer('stops', this.checked)" />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:#ec4899; border-radius:50%; width:10px; height:10px; border:1px solid #fff;"></span> Sekolah / Rawan Macet (<span id="osmSchoolsCount">0</span>)</span>
+          <input id="chkOsmSchools" type="checkbox" onchange="toggleOsmLayer('schools', this.checked)" />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:linear-gradient(90deg,#f59e0b,#10b981);"></span> Animasi BisKita (deck.gl Trips)</span>
+          <input id="chkDeckTrips" type="checkbox" checked />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:linear-gradient(90deg,#facc15,#ef4444);"></span> Heatmap Kepadatan (deck.gl)</span>
+          <input id="chkDeckHeat" type="checkbox" checked />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:linear-gradient(90deg,#10b981,#facc15,#ef4444);"></span> Live Traffic (TomTom)</span>
+          <input id="chkTomTom" type="checkbox" checked onchange="toggleLayer('tomtom-traffic-layer', this.checked)" />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:#10b981; border-radius:50%; width:10px; height:10px; border:1.5px solid #fff;"></span> CCTV Dishub (66 Titik)</span>
+          <input id="chkCCTV" type="checkbox" checked onchange="toggleLayer('cctv-layer', this.checked)" />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:#38bdf8; border-radius:50%; width:10px; height:10px;"></span> Titik Gatur Manual (<span id="gaturCount">0</span>)</span>
+          <input id="chkGatur" type="checkbox" checked onchange="toggleLayer('gatur-layer', this.checked)" />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:#10b981;"></span> Heatmap Simulasi (Arteri)</span>
+          <input id="chkHeatmap" type="checkbox" onchange="toggleLayer('road-network-layer', this.checked)" />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:#f59e0b;"></span> BisKita K1 (Terminal–LRT)</span>
+          <input type="checkbox" checked onchange="toggleLayer('k1-route', this.checked)" />
+        </label>
+        <label class="layer-item">
+          <span class="layer-left"><span class="line-icon" style="background:#10b981;"></span> BisKita K2 (Terminal–Bojongsari)</span>
+          <input type="checkbox" checked onchange="toggleLayer('k2-route', this.checked)" />
+        </label>
+      </div>
     </div>
 
     <div class="legend">
-      <span><i class="swatch" style="background:#10b981;"></i> Online / Lancar</span>
-      <span><i class="swatch" style="background:#facc15;"></i> Padat</span>
-      <span><i class="swatch" style="background:#ef4444;"></i> Offline / Kritis</span>
+      <span><i class="swatch" style="background:#10b981;"></i> Lancar (&lt;60%)</span>
+      <span><i class="swatch" style="background:#facc15;"></i> Padat (60–77%)</span>
+      <span><i class="swatch" style="background:#f97316;"></i> Macet (78–89%)</span>
+      <span><i class="swatch" style="background:#ef4444;"></i> Ekstrem (≥90%)</span>
       <span><i class="swatch" style="background:#64748b;"></i> Ditutup</span>
     </div>
 
-    <div class="section-title">Export Laporan & Presentasi</div>
+    <div class="section-title">Export Laporan & Data (Excel/Sheets)</div>
     <div class="btn-grid">
+      <button onclick="exportCsvRoads()">📊 CSV Ruas</button>
+      <button onclick="exportCsvGatur()">📊 CSV Gatur</button>
       <button onclick="exportScreenshot()">📸 Screenshot PNG</button>
       <button onclick="exportReportTxt()">📄 Rekap Laporan</button>
+    </div>
+
+    <div class="controls-row operator-only">
+      <button class="danger" onclick="clearLocalStorageData()">🗑️ Reset Data Lokal</button>
     </div>
 
     <div class="controls-row">
       <button id="toggleMode" onclick="toggleTheme()">🌙 Dark Map</button>
       <button onclick="resetView()">🧭 Reset Utara</button>
+    </div>
+  </div>
+
+  <!-- Kartu Detail Ruas (ala roads/[id]) -->
+  <div id="roadDetailCard" class="road-detail-card">
+    <div class="road-detail-header">
+      <div>
+        <div id="rdName" class="road-detail-title">Nama Ruas</div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:2px;">
+          <span id="rdClass">-</span> • <span class="badge badge-sim" style="font-size:8px;padding:1px 4px;">DATA SIMULASI</span>
+        </div>
+      </div>
+      <button class="road-detail-close" onclick="closeRoadDetail()" title="Tutup">✖</button>
+    </div>
+    <div class="road-detail-stats">
+      <div class="rd-stat">
+        <div class="rd-stat-label">Beban Kini</div>
+        <div id="rdLoad" class="rd-stat-val">-</div>
+      </div>
+      <div class="rd-stat">
+        <div class="rd-stat-label">Status</div>
+        <div id="rdStatus" class="rd-stat-val">-</div>
+      </div>
+      <div class="rd-stat">
+        <div class="rd-stat-label">Spillover</div>
+        <div id="rdSpill" class="rd-stat-val">-</div>
+      </div>
+    </div>
+    <div class="chart-box" style="margin-bottom:4px;">
+      <canvas id="roadDetailChart" height="140"></canvas>
+    </div>
+    <div class="hint" style="margin-top:2px;font-size:9px;">
+      Perbandingan estimasi <b>Baseline</b> (tanpa skenario) vs <b>Skenario Aktif</b> pada ruas ini.
     </div>
   </div>
 
@@ -372,8 +557,13 @@
     const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
     const DEPOK_BBOX = '-6.48,106.71,-6.31,106.92';
 
+    const LS_SCENARIOS_KEY = 'open_depok_scenarios_v1';
+    const LS_GATUR_KEY = 'open_depok_gatur_v1';
+
     let isDark = true;
     let rawGeoJSON = null;
+    let lastComputedGeoJSON = null;
+    let lastDataTimestamp = null;
 
     let isDrawing = false;
     let isAddingGatur = false;
@@ -381,6 +571,8 @@
     let scenarios = [];
     let currentTimeSlot = 'siang';
     let activeHls = null;
+    let roadDetailChart = null;
+    let lastSummary = { statusLabel: 'Lancar', avgLoad: 0, criticalCount: 0, spillCount: 0, closedCount: 0 };
 
     const osmLoaded = { signals: false, stops: false, schools: false };
 
@@ -392,13 +584,119 @@
     };
 
     const POLICY_META = {
-      ssa:       { label: 'SSA', color: '#38bdf8', delta: -20, spill: 8 },
+      ssa:       { label: 'SSA', color: '#38bdf8', delta: -20, spill: 10 },
       widen:     { label: 'Pelebaran', color: '#10b981', delta: -24, spill: 0 },
       underpass: { label: 'Underpass', color: '#a855f7', delta: -30, spill: -4 },
-      close:     { label: 'Ditutup', color: '#ef4444', delta: 0, spill: 12 }
+      close:     { label: 'Ditutup', color: '#ef4444', delta: 0, spill: 26 }
     };
 
     let gaturGeoJSON = { type: 'FeatureCollection', features: [] };
+
+    // Auto-load & Auto-save localStorage
+    function loadFromLocalStorage() {
+      try {
+        const sRaw = localStorage.getItem(LS_SCENARIOS_KEY);
+        if (sRaw) {
+          const parsed = JSON.parse(sRaw);
+          if (Array.isArray(parsed)) scenarios = parsed;
+        }
+        const gRaw = localStorage.getItem(LS_GATUR_KEY);
+        if (gRaw) {
+          const parsedG = JSON.parse(gRaw);
+          if (parsedG && parsedG.type === 'FeatureCollection' && Array.isArray(parsedG.features)) {
+            gaturGeoJSON = parsedG;
+          }
+        }
+      } catch (e) {
+        console.warn('Gagal memuat localStorage:', e);
+      }
+    }
+
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem(LS_SCENARIOS_KEY, JSON.stringify(scenarios));
+        localStorage.setItem(LS_GATUR_KEY, JSON.stringify(gaturGeoJSON));
+        const qStorage = document.getElementById('qStorage');
+        if (qStorage) qStorage.innerText = `Tersimpan (${scenarios.length} sken / ${gaturGeoJSON.features.length} gatur)`;
+      } catch (e) {
+        console.warn('Gagal menyimpan localStorage:', e);
+      }
+    }
+
+    function clearLocalStorageData() {
+      if (!confirm('Hapus semua skenario & titik gatur yang tersimpan di browser ini?')) return;
+      localStorage.removeItem(LS_SCENARIOS_KEY);
+      localStorage.removeItem(LS_GATUR_KEY);
+      scenarios = [];
+      gaturGeoJSON = { type: 'FeatureCollection', features: [] };
+      renderScenarioList();
+      updateScenariosLayer();
+      updateGaturLayer();
+      recomputeTraffic();
+      saveToLocalStorage();
+    }
+
+    loadFromLocalStorage();
+
+    function classifyLoad(load, isClosed) {
+      if (isClosed) return { label: 'DITUTUP', color: '#64748b', css: '' };
+      if (load >= 90) return { label: 'EKSTREM', color: '#ef4444', css: 'bad' };
+      if (load >= 78) return { label: 'MACET', color: '#f97316', css: 'orange' };
+      if (load >= 60) return { label: 'PADAT', color: '#facc15', css: 'warn' };
+      return { label: 'LANCAR', color: '#10b981', css: 'ok' };
+    }
+
+    function setViewMode(mode) {
+      const panel = document.getElementById('mainPanel');
+      const btnExec = document.getElementById('btnModeExec');
+      const btnOp = document.getElementById('btnModeOp');
+      if (mode === 'exec') {
+        panel.classList.add('exec-mode');
+        btnExec.classList.add('active');
+        btnOp.classList.remove('active');
+      } else {
+        panel.classList.remove('exec-mode');
+        btnOp.classList.add('active');
+        btnExec.classList.remove('active');
+      }
+    }
+
+    function updateInsightEngine(avgLoad, criticalCount, spillCount, closedCount, activeScens) {
+      const info = TIME_SLOTS[currentTimeSlot];
+      const cls = classifyLoad(avgLoad, false);
+      const insightEl = document.getElementById('insightText');
+      const confEl = document.getElementById('confidenceBadge');
+
+      if (!rawGeoJSON || rawGeoJSON.features.length === 0) {
+        insightEl.innerHTML = 'Data jaringan jalan belum tersedia. Pastikan dibuka lewat server lokal atau GitHub Pages.';
+        return;
+      }
+
+      if (activeScens.length === 0) {
+        insightEl.innerHTML =
+          `Pada jam <b>${currentTimeSlot.toUpperCase()} (${info.label})</b>, rata-rata beban jaringan arteri berada di <b>${avgLoad}% (${cls.label})</b> dengan <b>${criticalCount} ruas ekstrem</b>. Tidak ada skenario intervensi aktif.`;
+        confEl.innerText = 'Keyakinan: Sedang (Baseline)';
+      } else {
+        const names = activeScens.map((s) => `<b>${s.name}</b>`).join(', ');
+        insightEl.innerHTML =
+          `Dengan skenario ${names} pada jam <b>${currentTimeSlot.toUpperCase()}</b>, sebanyak <b>${closedCount} ruas ditutup</b> dan <b>${spillCount} ruas alternatif</b> terdampak imbas beban. Rata-rata beban kota berada di <b>${avgLoad}% (${cls.label})</b>.`;
+        confEl.innerText = 'Keyakinan: Estimasi Simulasi';
+      }
+    }
+
+    function updateQualityIndicator() {
+      const onlineCCTV = rawCCTV.filter((c) => c.on === 1).length;
+      const offlineCCTV = rawCCTV.length - onlineCCTV;
+      const pct = Math.round((onlineCCTV / rawCCTV.length) * 100);
+      const qCctv = document.getElementById('qCctv');
+      const qRoads = document.getElementById('qRoads');
+      const qTs = document.getElementById('qTimestamp');
+      const qStorage = document.getElementById('qStorage');
+      if (qCctv) qCctv.innerText = `${onlineCCTV} On / ${offlineCCTV} Off (${pct}%)`;
+      if (qRoads) qRoads.innerText = rawGeoJSON ? `${rawGeoJSON.features.length} ruas` : '0 ruas';
+      if (qTs) qTs.innerText = lastDataTimestamp || '-';
+      if (qStorage) qStorage.innerText = `Tersimpan (${scenarios.length} sken / ${gaturGeoJSON.features.length} gatur)`;
+    }
 
     const rawCCTV = [
       { ip: "20.22.80.2", nama: "PASAR PUCUNG 1", lat: -6.4458071, lng: 106.8284587, on: 1 },
@@ -523,7 +821,7 @@
         data: {
           labels: ['Pagi', 'Siang', 'Sore', 'Malam'],
           datasets: [{
-            label: 'Rata-rata Beban (%)',
+            label: 'Estimasi Beban (%)',
             data: [78, 66, 84, 42],
             backgroundColor: [
               'rgba(245, 158, 11, 0.75)',
@@ -540,7 +838,7 @@
           responsive: true,
           plugins: {
             legend: { display: false },
-            tooltip: { callbacks: { label: (c) => ` Beban: ${c.raw}%` } }
+            tooltip: { callbacks: { label: (c) => ` Estimasi Beban: ${c.raw}%` } }
           },
           scales: {
             y: {
@@ -569,6 +867,101 @@
     }
 
     initTrafficChart();
+
+    // Kartu Detail Ruas (ala roads/[id])
+    function computeSingleRoadLoad(roadCoords, highway, slotKey, applyScenarios) {
+      const timeCfg = TIME_SLOTS[slotKey];
+      const isPrimary = highway === 'primary' || highway === 'trunk';
+      let load = (isPrimary ? 74 : 58) + (isPrimary ? timeCfg.delta : timeCfg.secondaryDelta);
+      let isClosed = false;
+
+      if (applyScenarios) {
+        const activeScens = scenarios.filter((s) => s.enabled);
+        for (const s of activeScens) {
+          const meta = POLICY_META[s.type];
+          const direct = isRoadNearScenario(roadCoords, s.coords, 0.0018);
+          const near = !direct && isRoadNearScenario(roadCoords, s.coords, 0.015);
+          if (direct) {
+            if (s.type === 'close') isClosed = true;
+            else load += meta.delta;
+          } else if (near) {
+            load += meta.spill;
+          }
+        }
+      }
+
+      if (isClosed) return 0;
+      return Math.max(15, Math.min(115, Math.round(load)));
+    }
+
+    function openRoadDetail(feature) {
+      const p = feature.properties;
+      const coords = feature.geometry.coordinates;
+      const card = document.getElementById('roadDetailCard');
+      card.style.display = 'block';
+
+      document.getElementById('rdName').innerText = p.name || 'Ruas Tanpa Nama';
+      document.getElementById('rdClass').innerText = `Kelas: ${p.highway}`;
+      document.getElementById('rdLoad').innerText = p.status === 'DITUTUP' ? '-' : `${p.load}%`;
+      document.getElementById('rdStatus').innerText = p.status;
+      document.getElementById('rdStatus').style.color = p.color;
+      document.getElementById('rdSpill').innerText = p.isSpill ? 'Ya' : 'Tidak';
+      document.getElementById('rdSpill').style.color = p.isSpill ? '#fbbf24' : '#94a3b8';
+
+      const slots = ['pagi', 'siang', 'sore', 'malam'];
+      const baselineData = slots.map((k) => computeSingleRoadLoad(coords, p.highway, k, false));
+      const scenarioData = slots.map((k) => computeSingleRoadLoad(coords, p.highway, k, true));
+
+      const ctx = document.getElementById('roadDetailChart');
+      if (roadDetailChart) roadDetailChart.destroy();
+      roadDetailChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Pagi', 'Siang', 'Sore', 'Malam'],
+          datasets: [
+            {
+              label: 'Baseline',
+              data: baselineData,
+              backgroundColor: 'rgba(148, 163, 184, 0.55)',
+              borderColor: '#94a3b8',
+              borderWidth: 1,
+              borderRadius: 4
+            },
+            {
+              label: 'Skenario Aktif',
+              data: scenarioData,
+              backgroundColor: 'rgba(56, 189, 248, 0.78)',
+              borderColor: '#38bdf8',
+              borderWidth: 1,
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { size: 9 }, boxWidth: 10 } },
+            tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.raw}%` } }
+          },
+          scales: {
+            y: {
+              min: 0,
+              max: 115,
+              ticks: { color: '#94a3b8', font: { size: 9 } },
+              grid: { color: 'rgba(148, 163, 184, 0.12)' }
+            },
+            x: {
+              ticks: { color: '#cbd5e1', font: { size: 10 } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function closeRoadDetail() {
+      document.getElementById('roadDetailCard').style.display = 'none';
+    }
 
     function stopActiveHls() {
       if (activeHls) {
@@ -628,9 +1021,6 @@
       }
     }
 
-    // ==========================================
-    // INTEGRASI OSMTOGEOJSON + OVERPASS API
-    // ==========================================
     async function fetchOverpassGeoJSON(query) {
       const url = `${OVERPASS_URL}?data=${encodeURIComponent(query)}`;
       const res = await fetch(url);
@@ -652,21 +1042,13 @@
       const cfg = layerMap[type];
       if (!cfg) return;
 
-      if (!checked) {
-        toggleLayer(cfg.id, false);
-        return;
-      }
-
-      if (osmLoaded[type]) {
-        toggleLayer(cfg.id, true);
-        return;
-      }
+      if (!checked) { toggleLayer(cfg.id, false); return; }
+      if (osmLoaded[type]) { toggleLayer(cfg.id, true); return; }
 
       const statusEl = document.getElementById('osmStatus');
       statusEl.innerText = `⏳ Menarik data ${cfg.label} dari Overpass API...`;
       try {
         const geojson = await fetchOverpassGeoJSON(cfg.query);
-        // Konversi Polygon/Way sekolah ke Point center agar rapi sebagai titik marker
         if (type === 'schools') {
           geojson.features = geojson.features.map((f) => {
             if (f.geometry.type === 'Point') return f;
@@ -697,9 +1079,10 @@
 
         osmLoaded[type] = true;
         document.getElementById(cfg.countId).innerText = geojson.features.length;
+        lastDataTimestamp = new Date().toLocaleTimeString('id-ID') + ' WIB';
+        updateQualityIndicator();
         statusEl.innerText = `✅ ${geojson.features.length} titik ${cfg.label} berhasil dimuat dari OSM.`;
       } catch (err) {
-        console.warn('Overpass error:', err);
         statusEl.innerText = `⚠️ Gagal memuat ${cfg.label} (Overpass sibuk / timeout).`;
       }
     }
@@ -732,6 +1115,7 @@
           }));
 
         rawGeoJSON = { type: 'FeatureCollection', features: lineFeatures };
+        lastDataTimestamp = new Date().toLocaleTimeString('id-ID') + ' WIB (OSM Live)';
         document.getElementById('roadCount').innerText = `${lineFeatures.length} ruas arteri Depok (Live OSM)`;
         const chkHeat = document.getElementById('chkHeatmap');
         if (chkHeat && !chkHeat.checked) {
@@ -741,7 +1125,6 @@
         recomputeTraffic();
         statusEl.innerText = `✅ Jalan berhasil di-refresh live: ${lineFeatures.length} ruas.`;
       } catch (err) {
-        console.warn('OSM road refresh error:', err);
         statusEl.innerText = '⚠️ Gagal refresh jalan dari Overpass (server sibuk / timeout).';
       } finally {
         btn.disabled = false;
@@ -820,14 +1203,6 @@
       return false;
     }
 
-    function getLoadColor(load, isClosed) {
-      if (isClosed) return '#64748b';
-      if (load >= 90) return '#ef4444';
-      if (load >= 78) return '#f97316';
-      if (load >= 60) return '#facc15';
-      return '#10b981';
-    }
-
     function updateDraftLayer() {
       const lineSrc = map.getSource('draft-line-src');
       const ptsSrc = map.getSource('draft-pts-src');
@@ -886,11 +1261,17 @@
 
     function toggleScenario(id, checked) {
       const s = scenarios.find((x) => x.id === id);
-      if (s) { s.enabled = checked; updateScenariosLayer(); recomputeTraffic(); }
+      if (s) {
+        s.enabled = checked;
+        saveToLocalStorage();
+        updateScenariosLayer();
+        recomputeTraffic();
+      }
     }
 
     function deleteScenario(id) {
       scenarios = scenarios.filter((x) => x.id !== id);
+      saveToLocalStorage();
       renderScenarioList();
       updateScenariosLayer();
       recomputeTraffic();
@@ -941,6 +1322,7 @@
 
     function deleteGatur(id) {
       gaturGeoJSON.features = gaturGeoJSON.features.filter((f) => f.properties.id !== id);
+      saveToLocalStorage();
       updateGaturLayer();
       document.querySelectorAll('.maplibregl-popup').forEach((p) => p.remove());
     }
@@ -965,9 +1347,17 @@
       });
 
       document.getElementById('policyName').value = '';
+      saveToLocalStorage();
       cancelDraw();
       renderScenarioList();
       updateScenariosLayer();
+
+      const chkHeat = document.getElementById('chkHeatmap');
+      if (chkHeat && !chkHeat.checked) {
+        chkHeat.checked = true;
+        toggleLayer('road-network-layer', true);
+      }
+
       recomputeTraffic();
     }
 
@@ -977,6 +1367,8 @@
       const timeCfg = TIME_SLOTS[currentTimeSlot];
 
       let criticalCount = 0;
+      let spillCount = 0;
+      let closedCount = 0;
       let totalLoad = 0;
       let openCount = 0;
 
@@ -987,49 +1379,135 @@
           const isPrimary = p.highway === 'primary' || p.highway === 'trunk';
           let load = (isPrimary ? 74 : 58) + (isPrimary ? timeCfg.delta : timeCfg.secondaryDelta);
           let isClosed = false;
+          let isSpill = false;
 
           for (const s of activeScens) {
             const meta = POLICY_META[s.type];
             const direct = isRoadNearScenario(f.geometry.coordinates, s.coords, 0.0018);
-            const near = !direct && isRoadNearScenario(f.geometry.coordinates, s.coords, 0.0065);
+            const near = !direct && isRoadNearScenario(f.geometry.coordinates, s.coords, 0.015);
 
             if (direct) {
               if (s.type === 'close') isClosed = true;
               else load += meta.delta;
             } else if (near) {
               load += meta.spill;
+              if (meta.spill > 0) isSpill = true;
             }
           }
 
           load = Math.max(15, Math.min(115, Math.round(load)));
-          if (!isClosed) {
+          const cls = classifyLoad(load, isClosed);
+
+          if (isClosed) {
+            closedCount++;
+          } else {
             openCount++;
             totalLoad += load;
             if (load >= 90) criticalCount++;
+            if (isSpill) spillCount++;
           }
 
           return {
             ...f,
-            properties: { ...p, load, status: isClosed ? 'DITUTUP' : 'AKTIF', color: getLoadColor(load, isClosed) }
+            properties: {
+              ...p,
+              load,
+              status: cls.label,
+              color: cls.color,
+              isSpill
+            }
           };
         })
       };
 
+      lastComputedGeoJSON = updated;
+
       const avgLoad = openCount ? Math.round(totalLoad / openCount) : 0;
+      const cityCls = classifyLoad(avgLoad, false);
+      lastSummary = { statusLabel: cityCls.label, avgLoad, criticalCount, spillCount, closedCount };
+
       document.getElementById('metricPolicies').innerText = activeScens.length;
       document.getElementById('metricCritical').innerText = criticalCount;
       document.getElementById('metricCritical').className = 'metric-val ' + (criticalCount > 0 ? 'bad' : 'ok');
+      document.getElementById('metricSpill').innerText = spillCount;
+      document.getElementById('metricSpill').className = 'metric-val ' + (spillCount > 0 ? 'warn' : '');
       document.getElementById('metricLoad').innerText = avgLoad + '%';
-      document.getElementById('metricLoad').className = 'metric-val ' + (avgLoad >= 82 ? 'bad' : avgLoad >= 70 ? 'warn' : 'ok');
-      updateTrafficChart(currentTimeSlot, avgLoad);
+      document.getElementById('metricLoad').className = 'metric-val ' + cityCls.css;
 
       const stEl = document.getElementById('metricStatus');
-      if (criticalCount >= 15) { stEl.innerText = 'Macet'; stEl.className = 'metric-val bad'; }
-      else if (avgLoad >= 72) { stEl.innerText = 'Padat'; stEl.className = 'metric-val warn'; }
-      else { stEl.innerText = 'Lancar'; stEl.className = 'metric-val ok'; }
+      stEl.innerText = cityCls.label;
+      stEl.className = 'metric-val ' + cityCls.css;
+
+      updateTrafficChart(currentTimeSlot, avgLoad);
+      updateInsightEngine(avgLoad, criticalCount, spillCount, closedCount, activeScens);
+      updateQualityIndicator();
 
       const src = map.getSource('road-network-src');
       if (src) src.setData(updated);
+    }
+
+    // Export CSV (Excel / Google Sheets ready with UTF-8 BOM)
+    function csvEscape(val) {
+      const s = String(val ?? '');
+      return `"${s.replaceAll('"', '""')}"`;
+    }
+
+    function exportCsvRoads() {
+      if (!lastComputedGeoJSON) {
+        alert('Data ruas jalan belum dimuat.');
+        return;
+      }
+      const header = ['No', 'Nama Ruas', 'Kelas Jalan', 'Estimasi Beban (%)', 'Status', 'Terdampak Spillover', 'Jam Simulasi', 'Label Data'];
+      const rows = lastComputedGeoJSON.features.map((f, idx) => {
+        const p = f.properties;
+        return [
+          idx + 1,
+          csvEscape(p.name || 'Ruas Tanpa Nama'),
+          csvEscape(p.highway || '-'),
+          p.status === 'DITUTUP' ? '' : p.load,
+          csvEscape(p.status),
+          p.isSpill ? 'YA' : 'TIDAK',
+          csvEscape(currentTimeSlot.toUpperCase()),
+          csvEscape('DATA SIMULASI')
+        ].join(',');
+      });
+      const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `open-depok-ruas-${currentTimeSlot}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCsvGatur() {
+      if (gaturGeoJSON.features.length === 0) {
+        alert('Belum ada titik gatur manual yang ditambahkan.');
+        return;
+      }
+      const header = ['No', 'Nama Simpang / Lokasi', 'Zona', 'Unit', 'Personel', 'Longitude', 'Latitude'];
+      const rows = gaturGeoJSON.features.map((f, idx) => {
+        const p = f.properties;
+        const [lng, lat] = f.geometry.coordinates;
+        return [
+          idx + 1,
+          csvEscape(p.nama),
+          csvEscape(p.zona),
+          csvEscape(p.unit || 'Gatur'),
+          p.petugas || 0,
+          lng,
+          lat
+        ].join(',');
+      });
+      const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'open-depok-titik-gatur.csv';
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function exportScenarios() {
@@ -1051,8 +1529,14 @@
           const data = JSON.parse(e.target.result);
           if (Array.isArray(data)) {
             scenarios = data;
+            saveToLocalStorage();
             renderScenarioList();
             updateScenariosLayer();
+            const chkHeat = document.getElementById('chkHeatmap');
+            if (chkHeat && !chkHeat.checked) {
+              chkHeat.checked = true;
+              toggleLayer('road-network-layer', true);
+            }
             recomputeTraffic();
           }
         } catch (err) {
@@ -1081,6 +1565,7 @@
           const data = JSON.parse(e.target.result);
           if (data && data.type === 'FeatureCollection' && Array.isArray(data.features)) {
             gaturGeoJSON = data;
+            saveToLocalStorage();
             updateGaturLayer();
           }
         } catch (err) {
@@ -1104,34 +1589,45 @@
       const onlineCCTV = rawCCTV.filter((c) => c.on === 1).length;
       const offlineCCTV = rawCCTV.length - onlineCCTV;
       const activeScens = scenarios.filter((s) => s.enabled);
-      const statusKota = document.getElementById('metricStatus').innerText;
-      const avgLoad = document.getElementById('metricLoad').innerText;
-      const kritis = document.getElementById('metricCritical').innerText;
 
       const lines = [
-        '=== LAPORAN RINGKASAN OPEN DEPOK 3D ===',
-        `Waktu Cetak   : ${new Date().toLocaleString('id-ID')} WIB`,
-        `Simulasi Jam  : ${currentTimeSlot.toUpperCase()} (${info.label})`,
-        `Shift Aktif   : ${info.shift}`,
-        `Status Kota   : ${statusKota} (Rata-rata beban: ${avgLoad}, Ruas kritis: ${kritis})`,
+        '======================================================',
+        '  LAPORAN RINGKASAN OPEN DEPOK 3D (TRAFFIC INTELLIGENCE)',
+        '======================================================',
+        `Waktu Cetak       : ${new Date().toLocaleString('id-ID')} WIB`,
+        'Label Data        : DATA SIMULASI & ESTIMASI',
         '',
-        `--- CCTV DISHUB (${rawCCTV.length} TITIK) ---`,
-        `Online        : ${onlineCCTV} kamera`,
-        `Offline       : ${offlineCCTV} kamera`,
+        '1. DATA & SUMBER',
+        `- Jaringan Jalan  : ${rawGeoJSON ? rawGeoJSON.features.length : 0} ruas arteri/kolektor (OSM / GeoJSON)`,
+        `- Live Traffic    : TomTom Traffic Flow API (bukan traffic counter)`,
+        `- CCTV Dishub     : ${rawCCTV.length} titik (${onlineCCTV} online, ${offlineCCTV} offline)`,
         '',
-        `--- SKENARIO AKTIF (${activeScens.length}) ---`,
+        '2. ANALISIS (MODEL KLASIFIKASI BAKU)',
+        `- Simulasi Jam    : ${currentTimeSlot.toUpperCase()} (${info.label}) • ${info.shift}`,
+        `- Status Kota     : ${lastSummary.statusLabel}`,
+        `- Rata-rata Beban : ${lastSummary.avgLoad}% [ESTIMASI]`,
+        `- Ruas Ekstrem    : ${lastSummary.criticalCount} ruas (>=90%)`,
+        `- Ruas Ditutup    : ${lastSummary.closedCount} ruas`,
+        `- Ruas Spillover  : ${lastSummary.spillCount} ruas alternatif terdampak`,
+        '',
+        '3. INTERPRETASI EKSEKUTIF',
+        `- ${document.getElementById('insightText').innerText}`,
+        '',
+        `4. SKENARIO AKTIF (${activeScens.length})`,
         ...(activeScens.length
-          ? activeScens.map((s, i) => `${i + 1}. ${s.name} [${s.type.toUpperCase()}] (${s.coords.length} titik)`)
-          : ['- Tidak ada skenario aktif']),
+          ? activeScens.map((s, i) => `  ${i + 1}. ${s.name} [${s.type.toUpperCase()}] (${s.coords.length} titik)`)
+          : ['  - Tidak ada skenario aktif']),
         '',
-        `--- TITIK GATUR MANUAL (${gaturGeoJSON.features.length}) ---`,
+        `5. TITIK GATUR MANUAL (${gaturGeoJSON.features.length})`,
         ...(gaturGeoJSON.features.length
           ? gaturGeoJSON.features.map((f, i) => {
               const p = f.properties;
               const [lng, lat] = f.geometry.coordinates;
-              return `${i + 1}. ${p.nama} (${p.zona}) - ${p.petugas} org [${lng}, ${lat}]`;
+              return `  ${i + 1}. ${p.nama} (${p.zona}) - ${p.petugas} org [${lng}, ${lat}]`;
             })
-          : ['- Belum ada titik gatur manual']),
+          : ['  - Belum ada titik gatur manual']),
+        '',
+        'Catatan Metodologi: OpenStreetMap tidak digunakan sebagai sumber jumlah kendaraan; TomTom Flow bukan traffic counter fisik. Angka skenario berstatus DATA SIMULASI.',
         ''
       ];
 
@@ -1139,7 +1635,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `laporan-open-depok-3d-${currentTimeSlot}.txt`;
+      a.download = `laporan-depok-traffic-intel-${currentTimeSlot}.txt`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -1257,13 +1753,27 @@
         }
       });
 
+      // Render data yang sudah tersimpan di localStorage
+      renderScenarioList();
+      updateScenariosLayer();
+      updateGaturLayer();
+
       try {
         const res = await fetch('data/depok_arterial.geojson');
         rawGeoJSON = await res.json();
+        lastDataTimestamp = new Date().toLocaleTimeString('id-ID') + ' WIB (GeoJSON)';
         document.getElementById('roadCount').innerText = `${rawGeoJSON.features.length} ruas arteri & kolektor Depok aktif`;
+        if (scenarios.some((s) => s.enabled)) {
+          const chkHeat = document.getElementById('chkHeatmap');
+          if (chkHeat && !chkHeat.checked) {
+            chkHeat.checked = true;
+            toggleLayer('road-network-layer', true);
+          }
+        }
         recomputeTraffic();
       } catch (err) {
-        document.getElementById('roadCount').innerText = 'Gagal muat GeoJSON — pastikan data/depok_arterial.geojson ada';
+        document.getElementById('roadCount').innerText = 'Gagal muat GeoJSON — pastikan dibuka via localhost / GitHub Pages';
+        updateQualityIndicator();
       }
 
       try {
@@ -1341,6 +1851,7 @@
             properties: { id: 'g-' + Date.now(), nama, zona, color, petugas, unit: 'Gatur' },
             geometry: { type: 'Point', coordinates: [lng, lat] }
           });
+          saveToLocalStorage();
           updateGaturLayer();
           document.getElementById('gaturNama').value = '';
           document.getElementById('gaturHint').innerHTML = `✅ Ditambahkan: <b>${nama}</b> (${lng}, ${lat}). Klik lagi atau matikan mode.`;
@@ -1367,17 +1878,14 @@
             const p = osmHits[0].properties || {};
             const label = p.name || (p.highway === 'traffic_signals' ? 'Lampu Lalu Lintas (APILL)' : p.highway === 'bus_stop' ? 'Halte Bus' : 'Sekolah');
             new maplibregl.Popup().setLngLat(osmHits[0].geometry.coordinates)
-              .setHTML(`<b>🗺️ ${label}</b><br/><span style="font-size:10px;color:#64748b;">Sumber: OpenStreetMap Live</span>`)
+              .setHTML(`<b>🗺️ ${label}</b><br/><span style="font-size:10px;color:#64748b;">Sumber: OpenStreetMap Live (bukan traffic counter)</span>`)
               .addTo(map);
             return;
           }
         }
         const features = map.queryRenderedFeatures(e.point, { layers: ['road-network-layer'] });
         if (features.length > 0) {
-          const p = features[0].properties;
-          new maplibregl.Popup().setLngLat(e.lngLat)
-            .setHTML(`<b>${p.name}</b><br/>Kelas: ${p.highway}<br/>Beban: <b>${p.load}%</b><br/>Status: <b>${p.status}</b>`)
-            .addTo(map);
+          openRoadDetail(features[0]);
         }
       });
     });
